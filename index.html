@@ -62,6 +62,8 @@ p{margin:4px 0;text-align:center;font-size:13px;font-weight:700}
  body.playing{padding-top:0;padding-bottom:0}
  body.playing #box{border-radius:0}
 }
+#game.pinned .ejs_menu_bar{display:flex!important;visibility:visible!important;opacity:1!important;transform:none!important;pointer-events:auto!important;z-index:10000!important}
+#game.closed .ejs_menu_bar{display:none!important}
 </style></head><body>
 <header hidden>
 <button id="back" aria-label="Inicio">‹</button>
@@ -99,6 +101,11 @@ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{
  $('empty').innerHTML='<div><img alt="" src="'+b.querySelector('img').src+'" style="width:100%;max-width:460px;border-radius:10px"><p>Carga un juego de '+names[auto]+'</p></div>';
 });
 $('back').onclick=()=>location.reload();
+document.addEventListener('pointerup',e=>{
+ if(!e.target.closest||!e.target.closest('.ejs_virtualGamepad_open'))return;
+ const g=$('game'),pin=!g.classList.contains('pinned');
+ g.classList.toggle('pinned',pin);g.classList.toggle('closed',!pin);
+},true);
 const ext=n=>n.split('.').pop().toLowerCase();
 let loaded=false;
 $('rom').onclick=e=>{
