@@ -18,5 +18,12 @@
    "sizes": "512x512",
    "type": "image/png"
   }
- ]
+ ],
+ "id": "/Consola/",
+ "description": "Emulador retro de Relatos PLAYER 1: carga tus juegos de NES, SNES, Game Boy, Nintendo DS.",
+ "categories": [
+  "games",
+  "entertainment"
+ ],
+ "lang": "es"
 }
