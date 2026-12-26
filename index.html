@@ -42,10 +42,21 @@ p{margin:4px 0;text-align:center;font-size:13px;font-weight:700}
 #box{flex:1;min-height:0;background:#000;border-radius:8px;overflow:hidden}
 #game{width:100%;height:100%}
 .tv{font:20px/1.8 'Press Start 2P',monospace;padding:44px 10px}
+.b_speed_fast,.b_speed_slow{display:none!important}
+#game{position:relative}
+#game.nopad .ejs_virtualGamepad_parent{opacity:0!important}
+#padbtn{position:absolute;top:6px;right:6px;z-index:9999;background:rgba(0,0,0,.55);color:#fff;border:1px solid #fff6;border-radius:6px;padding:6px 10px;font:13px system-ui,sans-serif}
+@media (orientation:landscape){
+ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+ header{padding:3px 0}header label,header button{padding:5px 10px}
+ body>p{display:none}
+ .b_select,.b_start{position:fixed!important;top:auto!important;right:auto!important;bottom:4px!important;margin:0!important;opacity:.6;transform:scale(.8)}
+ .b_select{left:calc(50% - 90px)!important}.b_start{left:calc(50% + 10px)!important}
+}
 </style></head><body>
 <header hidden>
 <button id="back" aria-label="Inicio">‹</button>
-<details><summary aria-label="Menú">☰</summary><div>
+<details hidden><summary aria-label="Menú">☰</summary><div>
 <select id="skin" aria-label="Tema"><option value="">Color según la consola</option><option value="nes">Gris y rojo</option><option value="snes">Gris y morado</option><option value="gb">Morado transparente</option></select>
 </div></details>
 <label>Cargar juego<input type="file" id="rom"></label>
@@ -96,6 +107,13 @@ $('rom').onchange=async e=>{
   const core=cores[ext(f.name)];if(!core)throw new Error('formato');
   auto=core==='gba'?'gb':core;skin($('skin').value);
   $('home').hidden=true;$('empty').hidden=true;$('game').hidden=false;
+  window.EJS_ready=()=>{
+   const g=$('game'),b=document.createElement('button');b.id='padbtn';
+   const set=h=>{g.classList.toggle('nopad',h);b.textContent=h?'Ver controles':'Ocultar controles';try{localStorage.setItem('nopad',h?'1':'')}catch(x){}};
+   b.onclick=()=>set(!g.classList.contains('nopad'));
+   let h=false;try{h=!!localStorage.getItem('nopad')}catch(x){}
+   set(h);g.appendChild(b);
+  };
   window.EJS_player='#game';
   window.EJS_core=core;
   window.EJS_gameUrl=f;
