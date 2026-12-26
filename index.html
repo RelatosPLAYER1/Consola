@@ -53,6 +53,15 @@ p{margin:4px 0;text-align:center;font-size:13px;font-weight:700}
  .b_select,.b_start{position:fixed!important;top:auto!important;right:auto!important;bottom:4px!important;margin:0!important;opacity:.6;transform:scale(.8)}
  .b_select{left:calc(50% - 90px)!important}.b_start{left:calc(50% + 10px)!important}
 }
+.ejs_canvas{object-fit:contain!important}
+#game .ejs_virtualGamepad_open{position:absolute!important;top:6px!important;left:6px!important;right:auto!important;bottom:auto!important;opacity:1!important;z-index:9999!important}
+#padbtn{width:40px;height:40px;padding:8px;display:grid;place-items:center}
+#padbtn.off{opacity:.4}
+@media (orientation:landscape){
+ body.playing header,body.playing>p{display:none}
+ body.playing{padding-top:0;padding-bottom:0}
+ body.playing #box{border-radius:0}
+}
 </style></head><body>
 <header hidden>
 <button id="back" aria-label="Inicio">‹</button>
@@ -109,10 +118,16 @@ $('rom').onchange=async e=>{
   $('home').hidden=true;$('empty').hidden=true;$('game').hidden=false;
   window.EJS_ready=()=>{
    const g=$('game'),b=document.createElement('button');b.id='padbtn';
-   const set=h=>{g.classList.toggle('nopad',h);b.textContent=h?'Ver controles':'Ocultar controles';try{localStorage.setItem('nopad',h?'1':'')}catch(x){}};
+   const set=h=>{g.classList.toggle('nopad',h);b.classList.toggle('off',h);b.setAttribute('aria-label',h?'Ver controles':'Ocultar controles');try{localStorage.setItem('nopad',h?'1':'')}catch(x){}};
    b.onclick=()=>set(!g.classList.contains('nopad'));
    let h=false;try{h=!!localStorage.getItem('nopad')}catch(x){}
-   set(h);g.appendChild(b);
+   set(h);b.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 3v9M6.5 7a8 8 0 1 0 11 0"/></svg>';g.appendChild(b);place();
+  };
+  const place=()=>{const m=$('game').querySelector('.ejs_virtualGamepad_open');if(m&&m.parentNode!==$('game'))$('game').appendChild(m)};
+  window.EJS_onGameStart=()=>{
+   document.body.classList.add('playing');place();setTimeout(place,800);
+   const fix=()=>setTimeout(()=>dispatchEvent(new Event('resize')),400);
+   addEventListener('orientationchange',fix);fix();
   };
   window.EJS_player='#game';
   window.EJS_core=core;
