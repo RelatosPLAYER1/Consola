@@ -173,12 +173,14 @@ $('sav').onchange=async e=>{const f=e.target.files[0];if(!f)return;partida=new U
 // guardado automatico de la posicion (save state) para volver sin ver el intro
 let listo=false;
 const almacen=async modo=>(await db()).transaction('rom',modo).objectStore('rom');
+let guardado='';
 function guardaEstado(){
  if(!listo||!window.__enJuego||!window.__enJuego())return;
- try{const data=window.EJS_emulator.gameManager.getState().slice();
+ const u=window.__ultimo;if(!u||u.pos===guardado)return;
+ try{const data=u.st;guardado=u.pos;
   almacen('readwrite').then(o=>o.put({name:window.EJS_gameName,data},'estado')).catch(()=>{})}catch(x){}
 }
-setInterval(guardaEstado,4000);
+setInterval(guardaEstado,10000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)guardaEstado()});
 addEventListener('pagehide',guardaEstado);
 window.alEmpezar=async()=>{
@@ -369,7 +371,7 @@ function buildMart(){
  const l=new THREE.DirectionalLight(0xffffff,.18);l.position.set(3,10,9);scene.add(l);
  const piso=cd.mpiso=mat(0xdbe7ee),muro=cd.mmuro=mat(0x8fc4e8),mad=cd.mmadera=mat(0xc08a52),tapa=mat(0xd9a368),azul=mat(0x2b6ca8);
  uvMundo(cube(8,.16,8,piso,3.5,-.08,3.5),4,4);
- uvMundo(cube(8.6,2.4,.2,muro,3.5,1.2,.9),.6,2.4);
+ uvMundo(cube(8.6,2.4,.2,muro,3.5,1.2,.6),.6,2.4);
  for(const x of[-.65,7.65])uvMundo(cube(.2,1,8.2,muro,x,.5,3.4),.6,2.4);
  // mueble central con el diseno del estante original
  const go=cd.mgondola=mat(0xe8e2d2),la=cd.mlado=mat(0xe8e2d2),crema=mat(0xf1ecdc),gris=mat(0x7f95ad);
@@ -629,7 +631,7 @@ setInterval(async()=>{
   box.hidden=false;
   const st=await gm.getState(),r=read(st);
   if(!r)throw new Error('no encuentro la memoria');
-  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y;
+  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y;window.__ultimo={st,pos:info.textContent};
   if(r.map===0)enJuego=false;else if(!enJuego&&!r.text)enJuego=jugadorEnPantalla(st,r.d);
   show=enJuego&&(r.map===65||r.map===64||r.map===67)&&!r.battle&&!r.text;
   if(show){const nuevo=r.map!==curMap;curMap=r.map;
@@ -644,7 +646,7 @@ setInterval(async()=>{
   if(cv)cv.style.display=show&&on?'block':'none';
  }catch(e){info.textContent='Visor: '+(e&&e.message||e)}
  busy=false;
-},120);
+},160);
 })();
 </script>
 </body></html>
