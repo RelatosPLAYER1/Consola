@@ -214,7 +214,7 @@ function build(){
 }
 // ---------- Centro Pokemon de Cerulean (mapa 64) ----------
 let gym,cen,walker,wx=null,wy=0,wdir=0,wwalked=0,wmoved=-999,curMap=0,wid='';const wq=[],cd={},orig={};let intentos=0,diag='';
-const ALTOS={c_banca:.82,c_planta:1.75,c_computadora:2,c_curacion:2.6,c_intercambio:2.3,c_pantalla:1.3,c_senor:1.15,c_visitante:1.5,c_recepcion:1.45,c_enfermera:1.4,c_ayudante:1.25};
+const ALTOS={c_banca:.82,c_planta:1.75,c_computadora:1.6,c_curacion:2.6,c_intercambio:2.3,c_pantalla:1.3,c_senor:1.15,c_visitante:1.5,c_recepcion:1.45,c_enfermera:1.4,c_ayudante:1.25};
 function hueco(k,x,z){
  const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({alphaTest:.5,side:2}));
  m.position.set(x,0,z);m.rotation.x=-.2;m.visible=false;scene.add(m);(cd[k]=cd[k]||[]).push(m);return m;
