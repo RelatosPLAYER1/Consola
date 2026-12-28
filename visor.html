@@ -209,7 +209,111 @@ function build(){
   .forEach(([h,s,l,x,z])=>{const p=person(h,s,l);if(z===2)leader=p;else npcs[z===3?'npc1':z===7?'npc2':'npc3']=p;p.position.set(x,z===7?-.55:0,z)});
  Object.assign(deco,{wm,wood,tile,trim});for(const k of['agua','madera','pared','estatua','borde','tapete'])load('tx_'+k);
  hero=person('#d8342c','#2f6fd6','#333a55');hero.position.set(tx,0,ty);
+ buildCentro();
  for(const k of SLOTS)load(k[0]);for(const k of['npc1','npc2','npc3'])load(k);fromRepo();for(const k of['front','back','side'])for(const i of[1,2])load(k+i);
+}
+// ---------- Centro Pokemon de Cerulean (mapa 64) ----------
+let gym,cen,walker,wx=null,wy=0,wdir=0,wwalked=0,wmoved=-999,curMap=0,wid='';const wq=[],cd={},orig={};
+const ALTOS={c_banca:.95,c_planta:1.4,c_computadora:1.2,c_curacion:1.4,c_senor:1.15,c_visitante:1.5,c_recepcion:1.45,c_enfermera:1.4,c_ayudante:1.25};
+function hueco(k,x,z){
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({alphaTest:.5,side:2}));
+ m.position.set(x,0,z);m.rotation.x=-.2;m.visible=false;scene.add(m);(cd[k]=cd[k]||[]).push(m);return m;
+}
+function pon(m,tex,ratio,h){
+ m.geometry.dispose();m.geometry=new THREE.PlaneGeometry(h*ratio,h);m.geometry.translate(0,h/2,0);
+ m.material.map=tex;m.material.needsUpdate=true;m.visible=true;
+}
+function buildCentro(){
+ gym=scene;scene=cen=new THREE.Scene();scene.background=new THREE.Color(0x2a1a12);
+ scene.add(new THREE.HemisphereLight(0xfff8ee,0x8a7a6a,.85));
+ const l=new THREE.DirectionalLight(0xffffff,.2);l.position.set(6,10,9);scene.add(l);
+ const piso=cd.piso=mat(0xf0e2c4),pared=cd.pared=mat(0xf29440),frente=cd.frente=mat(0xd81414),rojo=mat(0xe83030),oscuro=mat(0x4a2414);
+ uvMundo(cube(14,.16,8,piso,6.5,-.08,3.5),1,1);
+ uvMundo(cube(14.6,2.4,.2,pared,6.5,1.2,-.75),1,1);
+ for(const x of[-.7,13.7])uvMundo(cube(.2,1,8.2,pared,x,.5,3.4),1,1);
+ for(const x of[10,12]){cube(.95,1.5,.06,oscuro,x,.75,-.62);cube(1.1,.12,.1,rojo,x,1.55,-.6)}
+ for(const x of[0,5])uvMundo(cube(.7,1.5,2.4,pared,x,.75,.8),1,1);
+ for(let x=1;x<14;x++){if(x===5)continue;
+  uvMundo(cube(1,.55,.6,[frente,frente,rojo,frente,frente,frente],x,.275,2),1,.55);cube(1,.07,.7,rojo,x,.585,2)}
+ const t=cd.tapete=new THREE.Mesh(new THREE.PlaneGeometry(2,1),new THREE.MeshLambertMaterial({color:0xc01828,alphaTest:.5}));
+ t.rotation.x=-Math.PI/2;t.position.set(3.5,.02,7);scene.add(t);
+ for(const z of[3,4,5])hueco('c_banca',0,z-.05);
+ hueco('c_senor',.15,4.05);
+ for(const x of[0,1,6,7,12,13])hueco('c_planta',x,6.95);
+ hueco('c_computadora',13,3);
+ for(const x of[1.5,6.5])hueco('c_curacion',x,0);
+ hueco('c_visitante',4,3);hueco('c_recepcion',11,1.5);
+ hueco('c_enfermera',3,1.15);hueco('c_ayudante',4,1.15);
+ walker=hueco('n_',10,5);
+ scene=gym;
+ for(const k of['piso','pared','mostrador','tapete'])load('c_'+k);
+ for(const k in ALTOS)load(k);
+ for(const k of['front','back','side'])for(const i of['',1,2])load('n_'+k+i);
+}
+function vc(k,tex,img){
+ if(k.startsWith('n_')){wid='';return}
+ const n=k.slice(2);
+ if(n==='piso'||n==='pared'||n==='mostrador'){const m=cd[n==='mostrador'?'frente':n];tex.wrapS=tex.wrapT=THREE.RepeatWrapping;m.map=tex;m.color.set(0xffffff);m.needsUpdate=true;return}
+ if(n==='tapete'){const m=cd.tapete.material;m.map=tex;m.color.set(0xffffff);m.needsUpdate=true;return}
+ (cd[k]||[]).forEach(m=>pon(m,tex,img.width/img.height,ALTOS[k]));
+}
+// el nino que camina: posicion y direccion leidas de la memoria
+function paso(t,dt){
+ const h=wq.length?wq.seg:wdir;
+ if(wq.length){
+  let left=dt*3.73*(wq.length>2?1.3:1);
+  while(left>1e-6&&wq.length){
+   const p=walker.position,dx=wq[0][0]-p.x,dz=wq[0][1]-p.z,d=Math.hypot(dx,dz);
+   if(d>.001)wq.seg=Math.abs(dx)>Math.abs(dz)?(dx>0?12:8):(dz>0?0:4);
+   if(d<=left){p.x=wq[0][0];p.z=wq[0][1];wq.shift();left-=d;wwalked+=d}else{p.x+=dx/d*left;p.z+=dz/d*left;wwalked+=left;left=0}
+  }
+  wmoved=t;
+ }
+ let k=h===4?'back':(h===8||h===12)?'side':'front';if(!art['n_'+k])k='front';
+ const a=art['n_'+k];if(!a||wx===null){walker.visible=false;return}
+ const f=t-wmoved<120&&art['n_'+k+1]&&art['n_'+k+2]&&(wwalked%1)<.6?art['n_'+k+(Math.floor(wwalked)%2+1)]:a;
+ if(wid!==k){wid=k;pon(walker,a.tex,a.ratio,1.3)}
+ walker.scale.x=k==='side'&&h===12?-1:1;walker.material.map=f.tex;walker.visible=true;
+}
+// ranura vacia: se dibuja el grafico original leido de tu propio juego
+function bloque(st,name){
+ for(let i=0;i<st.length-8;i++){let j=0;while(j<name.length&&st[i+j]===name.charCodeAt(j))j++;if(j===name.length&&st[i+j]===0)return i+j+4}
+ return -1;
+}
+function originales(st,d){
+ let v=null;
+ for(const[k,x,y,h]of[['c_enfermera',3,1,1.3],['c_ayudante',4,1,.95]]){
+  if(art[k]||orig[k])continue;
+  for(let n=1;n<15;n++){
+   const a=d+0x100+16*n,b=d+0x200+16*n;
+   if(!st[a]||st[b+4]-4!==y||st[b+5]-4!==x)continue;
+   const sy=st[a+4]+16,sx=st[a+6]+8,o=[];
+   for(let e=0;e<40;e++){const p=d+0x300+e*4;if(st[p]>=sy-4&&st[p]<=sy+11&&st[p+1]>=sx-2&&st[p+1]<=sx+9)o.push([st[p],st[p+1],st[p+2],st[p+3]])}
+   if(o.length!==4)break;
+   if(v===null)v=bloque(st,'vram');if(v<0)return;
+   const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d'),mx=Math.min(...o.map(q=>q[1])),my=Math.min(...o.map(q=>q[0]));
+   let pix=0;
+   for(const[oy,ox,tile,fl]of o)for(let r=0;r<8;r++){
+    const at=v+(fl&8?0x2000:0)+tile*16+2*(fl&64?7-r:r),lo=st[at],hi=st[at+1];
+    for(let u=0;u<8;u++){const bit=fl&32?u:7-u,col=(lo>>bit&1)|(hi>>bit&1)<<1;
+     if(col){g.fillStyle=['','#f8f8f8','#5b8fd0','#181818'][col];g.fillRect(ox-mx+u,oy-my+r,1,1);pix++}}
+   }
+   if(!pix)break;
+   const tex=new THREE.CanvasTexture(c);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;
+   orig[k]=true;cd[k].forEach(m=>pon(m,tex,1,h));break;
+  }
+ }
+}
+function caminante(st,d){
+ const fijos=['3,1','4,1','4,3','11,2','0,3','0,4'];
+ for(let n=1;n<15;n++){
+  if(!st[d+0x100+16*n])continue;
+  const x=st[d+0x205+16*n]-4,y=st[d+0x204+16*n]-4;
+  if(x<0||x>13||y<0||y>7||fijos.includes(x+','+y))continue;
+  wdir=st[d+0x109+16*n]&12;
+  if(wx===null||Math.abs(x-wx)+Math.abs(y-wy)>2){wq.length=0;walker.position.set(x,0,y)}else if(x!==wx||y!==wy)wq.push([x,y]);
+  wx=x;wy=y;return;
+ }
 }
 // coordenadas de textura segun la posicion en el mundo, para que las casillas se unan
 function uvMundo(m,su,sv){
@@ -246,10 +350,12 @@ function draw(t){
  const dt=Math.min(.05,(t-(last||t))/1000);last=t;
  const walking=walk(t,dt,hero.position);if(walking)moved=t;
  face(t,t-moved<120);
- water.offset.set(t/9000,Math.sin(t/1400)*.08);
- cam.position.set(4.5+(hero.position.x-4.5)*.5,6.2,hero.position.z+5.2);
- cam.lookAt(4.5+(hero.position.x-4.5)*.5,0,hero.position.z-.6);
- R.render(scene,cam);
+ const enCentro=curMap===64;
+ if(enCentro)paso(t,dt);else water.offset.set(t/9000,Math.sin(t/1400)*.08);
+ const cx=enCentro?Math.max(3,Math.min(10,hero.position.x)):4.5+(hero.position.x-4.5)*.5;
+ cam.position.set(cx,6.2,hero.position.z+5.2);
+ cam.lookAt(cx,0,hero.position.z-.6);
+ R.render(enCentro?cen:gym,cam);
 }
 function place(){
  const g=document.querySelector('#game canvas.ejs_canvas')||document.querySelector('#game canvas');
@@ -262,7 +368,7 @@ function place(){
  cv.style.left=g.offsetLeft+(w-W)/2+'px';cv.style.top=g.offsetTop+'px';
  if(cv.width!==Math.floor(W*R.getPixelRatio()))R.setSize(W,h);
 }
-const SLOTS=[['front','Mi personaje: frente'],['back','Mi personaje: espalda'],['side','Mi personaje: perfil (mirando a la izquierda)'],['leader','Líder del gimnasio']];
+const SLOTS=[['front','Mi personaje: frente'],['back','Mi personaje: espalda'],['side','Mi personaje: perfil (mirando a la izquierda)'],['leader','Líder del gimnasio'],['c_enfermera','Centro Pokémon: enfermera'],['c_ayudante','Centro Pokémon: ayudante']];
 function wear(mesh,a,flip){
  const h=mesh===hero?1.28:1.25*a.alto,w=h*a.ratio;mesh.geometry.dispose();mesh.geometry=new THREE.PlaneGeometry(w,h);mesh.geometry.translate(0,h/2,0);
  mesh.scale.x=flip?-1:1;mesh.material.map=mesh.customDepthMaterial.map=a.tex;mesh.material.needsUpdate=mesh.customDepthMaterial.needsUpdate=true;
@@ -306,7 +412,7 @@ function load(k){
  if(!u)return;const img=new Image();
  img.onload=()=>{const tex=new THREE.Texture(img);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
   let alto=1;try{alto=+localStorage.getItem('alto_'+k)||1}catch(e){}
-  art[k]={tex,ratio:img.width/img.height,alto};cur='';if(k.startsWith('tx_'))return viste(k.slice(3),tex,img);const m=k==='leader'?leader:npcs[k];if(m)wear(m,art[k])};
+  art[k]={tex,ratio:img.width/img.height,alto};cur='';if(k.startsWith('c_')||k.startsWith('n_'))return vc(k,tex,img);if(k.startsWith('tx_'))return viste(k.slice(3),tex,img);const m=k==='leader'?leader:npcs[k];if(m)wear(m,art[k])};
  img.src=u;
 }
 const panel=document.createElement('div');panel.hidden=true;
@@ -317,7 +423,7 @@ panel.onchange=e=>{
  const k=e.target.dataset.s,file=e.target.files[0];if(!file)return;
  const img=new Image();
  img.onload=()=>{try{
-  const n=k!=='leader'&&img.width>img.height?3:1;
+  const n=k!=='leader'&&!k.startsWith('c_')&&img.width>img.height?3:1;
   for(const i of[1,2]){localStorage.removeItem('art_'+k+i);delete art[k+i]}
   localStorage.removeItem('alto_'+k);
   for(let i=0;i<n;i++)localStorage.setItem('art_'+k+(i||''),clean(img,i,n));
@@ -331,6 +437,8 @@ pb.onclick=()=>{if(!panel.parentNode)document.body.appendChild(panel);panel.hidd
 // paquete: un solo .zip con todos los personajes
 const NOMBRES={lider:'leader',entrenadora:'npc1',nadador:'npc2',guia:'npc3',agua:'tx_agua',madera:'tx_madera',pared:'tx_pared',estatua:'tx_estatua',borde:'tx_borde',tapete:'tx_tapete'};
 for(const[k,n]of[['front','frente'],['back','espalda'],['side','perfil']]){NOMBRES[n+'_quieto']=k;NOMBRES[n+'_paso1']=k+'1';NOMBRES[n+'_paso2']=k+'2'}
+for(const k of['piso','pared','mostrador','tapete','banca','planta','computadora','curacion','senor','visitante','recepcion','enfermera','ayudante'])NOMBRES['centro_'+k]='c_'+k;
+for(const[k,n]of[['front','frente'],['back','espalda'],['side','perfil']]){NOMBRES['nino_'+n+'_quieto']='n_'+k;NOMBRES['nino_'+n+'_paso1']='n_'+k+'1';NOMBRES['nino_'+n+'_paso2']='n_'+k+'2'}
 async function unzip(buf){
  const v=new DataView(buf),u=new Uint8Array(buf),out={};let e=buf.byteLength-22;
  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
@@ -375,7 +483,7 @@ function fromRepo(){
 function read(st){
  for(let i=0;i<st.length-8;i++){
   if(st[i]===119&&st[i+1]===114&&st[i+2]===97&&st[i+3]===109&&st[i+4]===0){
-   const d=i+8;return{dir:st[d+0x109],map:st[d+0x135D],y:st[d+0x1360],x:st[d+0x1361],battle:st[d+0x1056],
+   const d=i+8;return{d,dir:st[d+0x109],map:st[d+0x135D],y:st[d+0x1360],x:st[d+0x1361],battle:st[d+0x1056],
     text:st[d+0x3A0+240]===0x79||st[d+0x3A0+10]===0x79};
   }
  }
@@ -388,14 +496,18 @@ setInterval(async()=>{
  try{
   if(!box.parentNode)document.body.appendChild(box);
   box.hidden=false;
-  const r=read(await gm.getState());
+  const st=await gm.getState(),r=read(st);
   if(!r)throw new Error('no encuentro la memoria');
   info.textContent='M'+r.map+' X'+r.x+' Y'+r.y;
-  show=r.map===65&&!r.battle&&!r.text;
-  if(show){if(r.x!==tx||r.y!==ty){
+  show=(r.map===65||r.map===64)&&!r.battle&&!r.text;
+  if(show){const nuevo=r.map!==curMap;curMap=r.map;
+  if(nuevo){q.length=0;wq.length=0;wx=null;tx=r.x;ty=r.y;if(hero)hero.position.set(tx,0,ty)}
+  else if(r.x!==tx||r.y!==ty){
    if(!hero||Math.abs(r.x-tx)+Math.abs(r.y-ty)>2){q.length=0;if(hero)hero.position.set(r.x,0,r.y)}else q.push([r.x,r.y]);
    tx=r.x;ty=r.y}
-  dir=r.dir;place()}
+  dir=r.dir;place();
+  if(hero){(curMap===64?cen:gym).add(hero);if(nuevo)hero.position.set(tx,0,ty)}
+  if(curMap===64&&cen){caminante(st,r.d);originales(st,r.d)}}
   if(cv)cv.style.display=show&&on?'block':'none';
  }catch(e){info.textContent='Visor: '+(e&&e.message||e)}
  busy=false;
