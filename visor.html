@@ -170,15 +170,39 @@ db().then(d=>{const r=d.transaction('rom').objectStore('rom').get('ultimo');r.on
 }}).catch(()=>{});
 let partida=null;
 $('sav').onchange=async e=>{const f=e.target.files[0];if(!f)return;partida=new Uint8Array(await f.arrayBuffer());$('savmsg').textContent='Partida lista: '+f.name+'. Se cargará al abrir el juego.'};
-window.alEmpezar=()=>{
- if(!partida)return;
- try{
-  const gm=window.EJS_emulator.gameManager,path=gm.getSaveFilePath();let dir='';
-  for(const p of path.split('/').slice(0,-1)){if(!p)continue;dir+='/'+p;if(!gm.FS.analyzePath(dir).exists)gm.FS.mkdir(dir)}
-  if(gm.FS.analyzePath(path).exists)gm.FS.unlink(path);
-  gm.FS.writeFile(path,partida);gm.loadSaveFiles();partida=null;$('msg').textContent='Partida cargada';
- }catch(x){$('msg').textContent='No pude cargar la partida: '+x.message}
+// guardado automatico de la posicion (save state) para volver sin ver el intro
+let listo=false;
+const almacen=async modo=>(await db()).transaction('rom',modo).objectStore('rom');
+function guardaEstado(){
+ if(!listo||!window.__enJuego||!window.__enJuego())return;
+ try{const data=window.EJS_emulator.gameManager.getState().slice();
+  almacen('readwrite').then(o=>o.put({name:window.EJS_gameName,data},'estado')).catch(()=>{})}catch(x){}
+}
+setInterval(guardaEstado,4000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)guardaEstado()});
+addEventListener('pagehide',guardaEstado);
+window.alEmpezar=async()=>{
+ const gm=window.EJS_emulator.gameManager;
+ if(partida){
+  // si eligio un .sav, manda la partida y se descarta la posicion anterior
+  try{
+   const path=gm.getSaveFilePath();let dir='';
+   for(const p of path.split('/').slice(0,-1)){if(!p)continue;dir+='/'+p;if(!gm.FS.analyzePath(dir).exists)gm.FS.mkdir(dir)}
+   if(gm.FS.analyzePath(path).exists)gm.FS.unlink(path);
+   gm.FS.writeFile(path,partida);gm.loadSaveFiles();partida=null;$('msg').textContent='Partida cargada';
+   (await almacen('readwrite')).delete('estado');
+  }catch(x){$('msg').textContent='No pude cargar la partida: '+x.message}
+ }else{
+  try{const r=(await almacen('readonly')).get('estado');
+   await new Promise(ok=>{r.onsuccess=()=>{const g=r.result;try{if(g&&g.name===window.EJS_gameName)gm.loadState(g.data)}catch(x){}ok()};r.onerror=ok});
+  }catch(x){}
+ }
+ listo=true;
 };
+const cero=document.createElement('button');cero.textContent='Empezar desde el intro';
+cero.style.cssText='background:none;border:0;color:inherit;text-decoration:underline;font:14px system-ui';
+cero.onclick=async()=>{try{(await almacen('readwrite')).delete('estado')}catch(x){}cero.textContent='Listo, ahora toca Jugar'};
+$('seguir').after(cero);
 })();
 </script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -573,7 +597,7 @@ function fromRepo(){
     art[k]={tex,ratio:p.width/p.height,alto:1};cur='';if(k==='leader')wear(leader,art[k])};p.src=clean(img)};
   img.src='sprites/'+list[k]+'.png?t='+Date.now();}
 }
-let enJuego=false;
+let enJuego=false;window.__enJuego=()=>enJuego;
 function jugadorEnPantalla(st,d){
  let n=0;
  for(let e=0;e<40;e++){const p=d+0x300+e*4,y=st[p],x=st[p+1];if((y===76||y===84)&&(x===72||x===80)&&(st[p+2]&127)<12)n|=1<<((y===84)*2+(x===80))}
