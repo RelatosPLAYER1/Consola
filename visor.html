@@ -214,9 +214,7 @@ function draw(t){
  requestAnimationFrame(draw);
  if(!cv||!show||!on)return;
  const dt=Math.min(.05,(t-(last||t))/1000);last=t;
- const dx=tx-hero.position.x,dz=ty-hero.position.z,dist=Math.hypot(dx,dz);
- if(dist>2.5){hero.position.x=tx;hero.position.z=ty}
- else if(dist>.001){const m=Math.min(dist,dt*(dist>1.2?6:3.8));hero.position.x+=dx/dist*m;hero.position.z+=dz/dist*m;moved=t;walked+=m}
+ const walking=walk(t,dt,hero.position);if(walking)moved=t;
  face(t,t-moved<120);
  water.offset.set(t/9000,Math.sin(t/1400)*.08);
  cam.position.set(4.5+(hero.position.x-4.5)*.5,6.2,hero.position.z+5.2);
@@ -239,10 +237,24 @@ function wear(mesh,a,flip){
  const h=mesh===hero?1.08:1.15,w=h*a.ratio;mesh.geometry.dispose();mesh.geometry=new THREE.PlaneGeometry(w,h);mesh.geometry.translate(0,h/2,0);
  mesh.scale.x=flip?-1:1;mesh.material.map=mesh.customDepthMaterial.map=a.tex;mesh.material.needsUpdate=mesh.customDepthMaterial.needsUpdate=true;
 }
+const q=[];let hold=0,idle=true,seg=0;
+function walk(t,dt,pos){
+ if(!q.length){idle=true;return false}
+ if(idle){idle=false;hold=t+220}
+ if(t<hold)return false;
+ let left=dt*3.73*(q.length>2?1.2:1),used=false;
+ while(left>1e-6&&q.length){
+  const dx=q[0][0]-pos.x,dz=q[0][1]-pos.z,d=Math.hypot(dx,dz);
+  if(d<=left){pos.x=q[0][0];pos.z=q[0][1];q.shift();left-=d;walked+=d}
+  else{pos.x+=dx/d*left;pos.z+=dz/d*left;walked+=left;left=0}
+  if(d>.001){used=true;seg=Math.abs(dx)>Math.abs(dz)?(dx>0?12:8):(dz>0?0:4)}
+ }
+ return used;
+}
 function face(t,walking){
- let k=dir===4?'back':(dir===8||dir===12)?'side':'front';if(!art[k])k='front';
- const flip=k==='side'&&dir===12,a=art[k];if(!a)return;
- const f=walking&&art[k+'1']&&art[k+'2']?art[k+(Math.floor(walked)%2+1)]:a,id=k+flip;
+ const h=walking?seg:dir;let k=h===4?'back':(h===8||h===12)?'side':'front';if(!art[k])k='front';
+ const flip=k==='side'&&h===12,a=art[k];if(!a)return;
+ const f=walking&&art[k+'1']&&art[k+'2']&&(walked%1)<.6?art[k+(Math.floor(walked)%2+1)]:a,id=k+flip;
  if(id!==cur){cur=id;wear(hero,a,flip)}
  hero.material.map=hero.customDepthMaterial.map=f.tex;
 }
@@ -313,11 +325,14 @@ setInterval(async()=>{
   if(!r)throw new Error('no encuentro la memoria');
   info.textContent='M'+r.map+' X'+r.x+' Y'+r.y;
   show=r.map===65&&!r.battle&&!r.text;
-  if(show){tx=r.x;ty=r.y;dir=r.dir;place()}
+  if(show){if(r.x!==tx||r.y!==ty){
+   if(!hero||Math.abs(r.x-tx)+Math.abs(r.y-ty)>2){q.length=0;if(hero)hero.position.set(r.x,0,r.y)}else q.push([r.x,r.y]);
+   tx=r.x;ty=r.y}
+  dir=r.dir;place()}
   if(cv)cv.style.display=show&&on?'block':'none';
  }catch(e){info.textContent='Visor: '+(e&&e.message||e)}
  busy=false;
-},180);
+},120);
 })();
 </script>
 </body></html>
