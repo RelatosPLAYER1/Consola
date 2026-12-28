@@ -166,7 +166,7 @@ box.innerHTML='<span></span><button style="font:700 13px system-ui;padding:6px 1
 box.hidden=true;
 const info=box.firstChild,btn=box.lastChild;let on=true;
 btn.onclick=()=>{on=!on;btn.textContent=on?'Ver 2D':'Ver 3D'};
-let dir=0,leader,cur='',last=0,moved=-999,walked=0;const art={};
+const npcs={},deco={lineas:[],piedras:[],estatuas:[],pos:[]};let dir=0,leader,cur='',last=0,moved=-999,walked=0;const art={};
 let cv,R,scene,cam,hero,water,tx=4,ty=9,show=false,busy=false;
 const mat=(c,o={})=>new THREE.MeshLambertMaterial(Object.assign({color:c},o));
 function cube(w,h,d,m,x,y,z,p=scene){const k=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);k.position.set(x,y,z);k.castShadow=k.receiveShadow=true;p.add(k);return k}
@@ -196,19 +196,43 @@ function build(){
  const wm=new THREE.MeshPhongMaterial({map:water,transparent:true,opacity:.85,shininess:90,specular:0x99ccff});
  const wood=mat(0xc99a5b),dark=mat(0x6e4d2e),tile=mat(0xd7e6ee),trim=mat(0x3d86c9),stone=mat(0x9aa9b5);
  MAP.forEach((row,z)=>[...row].forEach((c,x)=>{
-  if(c==='#'){const h=z===0?2.2:(z>=12?.35:.8);cube(.98,h+.8,.98,tile,x,h/2-.4,z);cube(.8,.06,.8,trim,x,h+.02,z);return}
-  if(c==='~'){const w=new THREE.Mesh(new THREE.PlaneGeometry(1,1),wm);w.rotation.x=-Math.PI/2;w.position.set(x,-.22,z);w.receiveShadow=true;scene.add(w);return}
-  cube(1,.16,1,wood,x,-.08,z);
-  for(let i=-1;i<2;i++)cube(1,.01,.04,dark,x,.005,z+i*.32);
+  if(c==='#'){const h=z===0?2.2:(z>=12?.35:.8);uvMundo(cube(.98,h+.8,.98,tile,x,h/2-.4,z),2,2);cube(.8,.06,.8,trim,x,h+.02,z);return}
+  if(c==='~'){const w=new THREE.Mesh(new THREE.PlaneGeometry(1,1),wm);w.rotation.x=-Math.PI/2;w.position.set(x,-.22,z);w.receiveShadow=true;scene.add(w);uvMundo(w,1.5,1.5);return}
+  uvMundo(cube(1,.16,1,wood,x,-.08,z),1.5,1.47);
+  for(let i=-1;i<2;i++)deco.lineas.push(cube(1,.01,.04,dark,x,.005,z+i*.32));
   if((MAP[z+1]||'')[x]==='~')for(const dx of[-.3,.3])cube(.12,.7,.12,dark,x+dx,-.45,z+.44);
   if(c==='M')cube(.9,.03,.7,mat(0x9fd4e8),x,.02,z);
-  if(c==='S'&&z===11){cube(.8,.7,.8,stone,x,.35,z-.3);cube(.5,.5,.45,stone,x,.95,z-.3);for(const dx of[-.18,.18])cube(.12,.3,.12,stone,x+dx,1.33,z-.3)}
+  if(c==='S'&&z===11){deco.pos.push([x,z-.3]);deco.piedras.push(cube(.8,.7,.8,stone,x,.35,z-.3),cube(.5,.5,.45,stone,x,.95,z-.3));for(const dx of[-.18,.18])deco.piedras.push(cube(.12,.3,.12,stone,x+dx,1.33,z-.3))}
  }));
  for(const x of[1.5,4.5,7.5]){cube(1.1,.16,.1,new THREE.MeshBasicMaterial({color:0xfffaf0}),x,1.75,.55);cube(1.2,.06,.14,mat(0x7d8b99),x,1.87,.55)}
  [['#e8742c','#f4f4f4','#3a6fd0',4,2],['#5a3a22','#3fae6a','#2b4a8a',2,3],['#222222','#2b8fd6','#f2c29a',8,7],['#777777','#dddddd','#444444',7,10]]
-  .forEach(([h,s,l,x,z])=>{const p=person(h,s,l);if(z===2)leader=p;p.position.set(x,z===7?-.55:0,z)});
+  .forEach(([h,s,l,x,z])=>{const p=person(h,s,l);if(z===2)leader=p;else npcs[z===3?'npc1':z===7?'npc2':'npc3']=p;p.position.set(x,z===7?-.55:0,z)});
+ Object.assign(deco,{wm,wood,tile});for(const k of['agua','madera','pared','estatua'])load('tx_'+k);
  hero=person('#d8342c','#2f6fd6','#333a55');hero.position.set(tx,0,ty);
- for(const k of SLOTS)load(k[0]);fromRepo();for(const k of['front','back','side'])for(const i of[1,2])load(k+i);
+ for(const k of SLOTS)load(k[0]);for(const k of['npc1','npc2','npc3'])load(k);fromRepo();for(const k of['front','back','side'])for(const i of[1,2])load(k+i);
+}
+// coordenadas de textura segun la posicion en el mundo, para que las casillas se unan
+function uvMundo(m,su,sv){
+ m.updateMatrixWorld();const g=m.geometry,p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv,v=new THREE.Vector3(),d=new THREE.Vector3();
+ for(let i=0;i<p.count;i++){
+  v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);d.fromBufferAttribute(n,i).transformDirection(m.matrixWorld);
+  if(Math.abs(d.y)>.5)uv.setXY(i,v.x/su,-v.z/sv);else uv.setXY(i,(Math.abs(d.x)>.5?v.z:v.x)/su,v.y/sv);
+ }
+ uv.needsUpdate=true;
+}
+function viste(n,tex,img){
+ if(n==='estatua'){
+  deco.estatuas.forEach(s=>scene.remove(s));deco.piedras.forEach(s=>s.visible=false);
+  const h=1.5,geo=new THREE.PlaneGeometry(h*img.width/img.height,h);geo.translate(0,h/2,0);
+  deco.estatuas=deco.pos.map(([x,z])=>{const s=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:tex,alphaTest:.5,side:2}));
+   s.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:tex,alphaTest:.5});s.castShadow=true;s.position.set(x,0,z);s.rotation.x=-.2;scene.add(s);return s});
+  return;
+ }
+ tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+ const m=n==='agua'?deco.wm:n==='madera'?deco.wood:deco.tile;
+ m.map=tex;m.color.set(0xffffff);m.needsUpdate=true;
+ if(n==='agua'){water=tex;m.opacity=.92}
+ if(n==='madera')deco.lineas.forEach(l=>l.visible=false);
 }
 function draw(t){
  requestAnimationFrame(draw);
@@ -234,7 +258,7 @@ function place(){
 }
 const SLOTS=[['front','Mi personaje: frente'],['back','Mi personaje: espalda'],['side','Mi personaje: perfil (mirando a la izquierda)'],['leader','Líder del gimnasio']];
 function wear(mesh,a,flip){
- const h=mesh===hero?1.08:1.15,w=h*a.ratio;mesh.geometry.dispose();mesh.geometry=new THREE.PlaneGeometry(w,h);mesh.geometry.translate(0,h/2,0);
+ const h=mesh===hero?1.08:1.25*a.alto,w=h*a.ratio;mesh.geometry.dispose();mesh.geometry=new THREE.PlaneGeometry(w,h);mesh.geometry.translate(0,h/2,0);
  mesh.scale.x=flip?-1:1;mesh.material.map=mesh.customDepthMaterial.map=a.tex;mesh.material.needsUpdate=mesh.customDepthMaterial.needsUpdate=true;
 }
 const q=[];let hold=0,idle=true,seg=0;
@@ -275,7 +299,8 @@ function load(k){
  let u;try{u=localStorage.getItem('art_'+k)}catch(e){}
  if(!u)return;const img=new Image();
  img.onload=()=>{const tex=new THREE.Texture(img);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
-  art[k]={tex,ratio:img.width/img.height};cur='';if(k==='leader')wear(leader,art[k])};
+  let alto=1;try{alto=+localStorage.getItem('alto_'+k)||1}catch(e){}
+  art[k]={tex,ratio:img.width/img.height,alto};cur='';if(k.startsWith('tx_'))return viste(k.slice(3),tex,img);const m=k==='leader'?leader:npcs[k];if(m)wear(m,art[k])};
  img.src=u;
 }
 const panel=document.createElement('div');panel.hidden=true;
@@ -288,6 +313,7 @@ panel.onchange=e=>{
  img.onload=()=>{try{
   const n=k!=='leader'&&img.width>img.height?3:1;
   for(const i of[1,2]){localStorage.removeItem('art_'+k+i);delete art[k+i]}
+  localStorage.removeItem('alto_'+k);
   for(let i=0;i<n;i++)localStorage.setItem('art_'+k+(i||''),clean(img,i,n));
   if(scene)for(let i=0;i<n;i++)load(k+(i||''));cur='';alert(n===3?'Guardadas 3 poses':'Imagen guardada')
  }catch(x){alert('No pude guardarla: '+x.message)}URL.revokeObjectURL(img.src)};
@@ -296,13 +322,48 @@ panel.onchange=e=>{
 };
 const pb=document.createElement('button');pb.textContent='Personajes';pb.style.cssText=btn.style.cssText;
 pb.onclick=()=>{if(!panel.parentNode)document.body.appendChild(panel);panel.hidden=!panel.hidden};box.appendChild(pb);
+// paquete: un solo .zip con todos los personajes
+const NOMBRES={lider:'leader',entrenadora:'npc1',nadador:'npc2',guia:'npc3',agua:'tx_agua',madera:'tx_madera',pared:'tx_pared',estatua:'tx_estatua'};
+for(const[k,n]of[['front','frente'],['back','espalda'],['side','perfil']]){NOMBRES[n+'_quieto']=k;NOMBRES[n+'_paso1']=k+'1';NOMBRES[n+'_paso2']=k+'2'}
+async function unzip(buf){
+ const v=new DataView(buf),u=new Uint8Array(buf),out={};let e=buf.byteLength-22;
+ while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+ if(e<0)throw new Error('no es un zip');
+ let p=v.getUint32(e+16,true);
+ for(let n=v.getUint16(e+10,true);n>0;n--){
+  const m=v.getUint16(p+10,true),size=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),off=v.getUint32(p+42,true);
+  const name=new TextDecoder().decode(u.subarray(p+46,p+46+nl));
+  p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+  const k=NOMBRES[name.split('/').pop().replace(/\.png$/i,'')];
+  if(!k||!/\.png$/i.test(name)||name.startsWith('__MACOSX'))continue;
+  const s=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true);let data=u.slice(s,s+size);
+  if(m===8)data=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  out[k]=data;
+ }
+ return out;
+}
+const durl=d=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(new Blob([d],{type:'image/png'}))});
+async function paquete(file){
+ const f=await unzip(await file.arrayBuffer()),keys=Object.keys(f);
+ if(!keys.length)throw new Error('el paquete no trae imagenes');
+ // altura de cada PNG: bytes 20-23 del encabezado
+ const alto=k=>new DataView(f[k].buffer,f[k].byteOffset).getUint32(20);
+ for(const k of keys){
+  localStorage.setItem('art_'+k,await durl(f[k]));
+  if(f.leader&&(k==='leader'||k.startsWith('npc')))localStorage.setItem('alto_'+k,alto(k)/alto('leader'));
+ }
+ if(scene)keys.forEach(load);cur='';return keys.length;
+}
+const zl=document.createElement('label');zl.textContent='Cargar paquete';zl.style.cssText=btn.style.cssText+';background:#ffe45c;color:#000;cursor:pointer';
+const zi=document.createElement('input');zi.type='file';zi.accept='.zip,application/zip';zi.style.display='none';zl.appendChild(zi);box.appendChild(zl);
+zi.onchange=async()=>{const file=zi.files[0];if(!file)return;try{alert('Listo: '+await paquete(file)+' imágenes cargadas')}catch(x){alert('No pude cargarlo: '+x.message)}zi.value=''};
 // sprites del repositorio: carpeta sprites/
 function fromRepo(){
  const list={leader:'lider'};
  for(const[k,n]of[['front','frente'],['back','espalda'],['side','perfil']]){list[k]=n+'_quieto';list[k+'1']=n+'_izq';list[k+'2']=n+'_der'}
  for(const k in list){const img=new Image();img.onload=()=>{
    const p=new Image();p.onload=()=>{const tex=new THREE.Texture(p);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
-    art[k]={tex,ratio:p.width/p.height};cur='';if(k==='leader')wear(leader,art[k])};p.src=clean(img)};
+    art[k]={tex,ratio:p.width/p.height,alto:1};cur='';if(k==='leader')wear(leader,art[k])};p.src=clean(img)};
   img.src='sprites/'+list[k]+'.png?t='+Date.now();}
 }
 function read(st){
