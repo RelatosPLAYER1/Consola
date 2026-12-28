@@ -70,6 +70,7 @@ p{margin:4px 0;text-align:center;font-size:13px;font-weight:700}
 
 .banners{flex-shrink:0}
 .grande{display:block;width:100%;max-width:420px;margin:0 auto;padding:18px;font:700 18px system-ui;background:var(--pad);color:#fff;border:0;border-radius:10px;cursor:pointer}
+body.playing{padding-top:calc(env(safe-area-inset-top) + 52px)}
 </style></head><body>
 <header hidden>
 <button id="back" aria-label="Inicio">‹</button>
@@ -233,12 +234,12 @@ function build(){
   .forEach(([h,s,l,x,z])=>{const p=person(h,s,l);if(z===2)leader=p;else npcs[z===3?'npc1':z===7?'npc2':'npc3']=p;p.position.set(x,z===7?-.55:0,z)});
  Object.assign(deco,{wm,wood,tile,trim});for(const k of['agua','madera','pared','estatua','borde','tapete'])load('tx_'+k);
  hero=person('#d8342c','#2f6fd6','#333a55');hero.position.set(tx,0,ty);
- buildCentro();
+ buildCentro();buildMart();
  for(const k of SLOTS)load(k[0]);for(const k of['npc1','npc2','npc3'])load(k);fromRepo();for(const k of['front','back','side'])for(const i of[1,2])load(k+i);
 }
 // ---------- Centro Pokemon de Cerulean (mapa 64) ----------
 let gym,cen,walker,wx=null,wy=0,wdir=0,wwalked=0,wmoved=-999,curMap=0,wid='';const wq=[],cd={},orig={};let intentos=0,diag='';
-const ALTOS={c_banca:.82,c_planta:1.75,c_computadora:1.6,c_curacion:2.6,c_intercambio:2.3,c_pantalla:1.3,c_senor:1.15,c_visitante:1.5,c_recepcion:1.45,c_enfermera:1.4,c_ayudante:1.25};
+const ALTOS={c_banca:.82,c_planta:1.75,c_computadora:1.6,c_curacion:2.6,c_intercambio:2.3,c_pantalla:1.3,c_senor:1.15,c_visitante:1.5,c_recepcion:1.45,c_enfermera:1.4,c_ayudante:1.25,m_oferta:2.2,m_refri:2,m_estante:1.05,m_caja:.55,m_dulces:.42,m_vendedor:1.4,m_cliente1:1.35,m_cliente2:1.35};
 function hueco(k,x,z){
  const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({alphaTest:.5,side:2}));
  m.position.set(x,0,z);m.rotation.x=-.2;m.visible=false;scene.add(m);(cd[k]=cd[k]||[]).push(m);return m;
@@ -336,6 +337,57 @@ function caminante(st,d){
   wx=x;wy=y;return;
  }
 }
+// ---------- Tienda Pokemon de Cerulean (mapa 67) ----------
+let mart;const clientes=[];
+function buildMart(){
+ const antes=scene;scene=mart=new THREE.Scene();scene.background=new THREE.Color(0x14233f);
+ scene.add(new THREE.HemisphereLight(0xf4f8ff,0x707a90,.88));
+ const l=new THREE.DirectionalLight(0xffffff,.18);l.position.set(3,10,9);scene.add(l);
+ const piso=cd.mpiso=mat(0xdbe7ee),muro=cd.mmuro=mat(0x8fc4e8),mad=cd.mmadera=mat(0xc08a52),tapa=mat(0xd9a368),azul=mat(0x2b6ca8);
+ uvMundo(cube(8,.16,8,piso,3.5,-.08,3.5),4,4);
+ uvMundo(cube(8.6,2.4,.2,muro,3.5,1.2,-.7),.6,2.4);
+ for(const x of[-.65,7.65])uvMundo(cube(.2,1,8.2,muro,x,.5,3.4),.6,2.4);
+ // mostrador en 3D alrededor del vendedor
+ const caja=(w,d,x,z)=>{uvMundo(cube(w,.62,d,[mad,mad,tapa,mad,mad,mad],x,.31,z),1.5,.62);cube(w+.1,.08,d+.1,tapa,x,.66,z);cube(w+.04,.06,d+.04,azul,x,.03,z)};
+ caja(.62,2.5,1.05,5);caja(.95,.45,.2,6.45);
+ cube(2,.02,1,mat(0x2b6ca8),3.5,.01,7);
+ hueco('m_oferta',.45,0);hueco('m_oferta',6.55,0);
+ for(const x of[2,3,4,5])hueco('m_refri',x,-.1);
+ for(const z of[3.2,4.3])for(const x of[4.55,6.55])hueco('m_estante',x,z);
+ hueco('m_estante',.45,1.5);hueco('m_estante',.45,3.1);
+ hueco('m_caja',1.05,5).position.y=.7;hueco('m_dulces',1.05,4.1).position.y=.7;hueco('m_dulces',1.05,5.95).position.y=.7;
+ hueco('m_vendedor',.15,5);
+ clientes.length=0;for(const k of['m_cliente1','m_cliente2'])clientes.push({m:hueco(k,3,4),q:[],n:0,x:null,y:0});
+ clientes.forEach(c=>c.m.position.y=-9);
+ silueta('m_vendedor','VENDEDOR','tienda_vendedor.png');silueta('m_cliente1','CLIENTE 1','tienda_cliente1.png');silueta('m_cliente2','CLIENTE 2','tienda_cliente2.png');
+ scene=antes;
+ for(const k of['piso','muro','madera','oferta','refri','estante','caja','dulces','vendedor','cliente1','cliente2'])load('m_'+k);
+}
+function vm(k,tex,img){
+ const t={m_piso:cd.mpiso,m_muro:cd.mmuro,m_madera:cd.mmadera}[k];
+ if(t){tex.wrapS=tex.wrapT=THREE.RepeatWrapping;t.map=tex;t.color.set(0xffffff);t.needsUpdate=true;return}
+ (cd[k]||[]).forEach(m=>pon(m,tex,img.width/img.height,ALTOS[k]));
+}
+function leeClientes(st,d){
+ const vivos=[];
+ for(let n=1;n<15;n++){
+  if(!st[d+0x100+16*n])continue;
+  const x=st[d+0x205+16*n]-4,y=st[d+0x204+16*n]-4;
+  if(x<0||x>7||y<0||y>7||(x===0&&y===5))continue;
+  vivos.push({n,x,y});
+ }
+ clientes.forEach((c,i)=>{
+  const v=vivos[i];if(!v){c.m.position.y=-9;c.x=null;return}
+  if(c.x===null||c.n!==v.n||Math.abs(v.x-c.x)+Math.abs(v.y-c.y)>2){c.q.length=0;c.m.position.set(v.x,0,v.y)}else if(v.x!==c.x||v.y!==c.y)c.q.push([v.x,v.y]);
+  c.n=v.n;c.x=v.x;c.y=v.y;c.m.position.y=0;
+ });
+}
+function mueveClientes(dt){
+ for(const c of clientes){let left=dt*3.73;
+  while(left>1e-6&&c.q.length){const p=c.m.position,dx=c.q[0][0]-p.x,dz=c.q[0][1]-p.z,d=Math.hypot(dx,dz);
+   if(d<=left){p.x=c.q[0][0];p.z=c.q[0][1];c.q.shift();left-=d}else{p.x+=dx/d*left;p.z+=dz/d*left;left=0}}
+ }
+}
 // coordenadas de textura segun la posicion en el mundo, para que las casillas se unan
 function uvMundo(m,su,sv){
  m.updateMatrixWorld();const g=m.geometry,p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv,v=new THREE.Vector3(),d=new THREE.Vector3();
@@ -371,12 +423,13 @@ function draw(t){
  const dt=Math.min(.05,(t-(last||t))/1000);last=t;
  const walking=walk(t,dt,hero.position);if(walking)moved=t;
  face(t,t-moved<120);
- const enCentro=curMap===64;
- if(enCentro)paso(t,dt);else water.offset.set(t/9000,Math.sin(t/1400)*.08);
- const cx=enCentro?Math.max(3,Math.min(10,hero.position.x)):4.5+(hero.position.x-4.5)*.5;
- cam.position.set(cx,6.2,hero.position.z+(enCentro?5.3:5.2));
- cam.lookAt(cx,0,hero.position.z-(enCentro?1.25:.6));
- R.render(enCentro?cen:gym,cam);
+ const enCentro=curMap===64,enTienda=curMap===67;
+ if(enTienda)mueveClientes(dt);
+ if(enCentro)paso(t,dt);else if(!enTienda)water.offset.set(t/9000,Math.sin(t/1400)*.08);
+ const cx=enCentro?Math.max(3,Math.min(10,hero.position.x)):enTienda?3.5+(hero.position.x-3.5)*.5:4.5+(hero.position.x-4.5)*.5;
+ cam.position.set(cx,6.2,hero.position.z+(enCentro||enTienda?5.3:5.2));
+ cam.lookAt(cx,0,hero.position.z-(enCentro||enTienda?1.25:.6));
+ R.render(enCentro?cen:enTienda?mart:gym,cam);
 }
 function place(){
  const g=document.querySelector('#game canvas.ejs_canvas')||document.querySelector('#game canvas');
@@ -433,7 +486,7 @@ function load(k){
  if(!u)return;const img=new Image();
  img.onload=()=>{const tex=new THREE.Texture(img);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
   let alto=1;try{alto=+localStorage.getItem('alto_'+k)||1}catch(e){}
-  art[k]={tex,ratio:img.width/img.height,alto};cur='';if(k.startsWith('c_')||k.startsWith('n_'))return vc(k,tex,img);if(k.startsWith('tx_'))return viste(k.slice(3),tex,img);const m=k==='leader'?leader:npcs[k];if(m)wear(m,art[k])};
+  art[k]={tex,ratio:img.width/img.height,alto};cur='';if(k.startsWith('m_'))return vm(k,tex,img);if(k.startsWith('c_')||k.startsWith('n_'))return vc(k,tex,img);if(k.startsWith('tx_'))return viste(k.slice(3),tex,img);const m=k==='leader'?leader:npcs[k];if(m)wear(m,art[k])};
  img.src=u;
 }
 const panel=document.createElement('div');panel.hidden=true;
@@ -460,6 +513,7 @@ const NOMBRES={lider:'leader',entrenadora:'npc1',nadador:'npc2',guia:'npc3',agua
 for(const[k,n]of[['front','frente'],['back','espalda'],['side','perfil']]){NOMBRES[n+'_quieto']=k;NOMBRES[n+'_paso1']=k+'1';NOMBRES[n+'_paso2']=k+'2'}
 for(const k of['piso','muro','intercambio','pantalla','mostrador','tapete','banca','planta','computadora','curacion','senor','visitante','recepcion','enfermera','ayudante'])NOMBRES['centro_'+k]='c_'+k;
 for(const[k,n]of[['front','frente'],['back','espalda'],['side','perfil']]){NOMBRES['nino_'+n+'_quieto']='n_'+k;NOMBRES['nino_'+n+'_paso1']='n_'+k+'1';NOMBRES['nino_'+n+'_paso2']='n_'+k+'2'}
+for(const k of['piso','muro','madera','oferta','refri','estante','caja','dulces','vendedor','cliente1','cliente2'])NOMBRES['tienda_'+k]='m_'+k;
 async function unzip(buf){
  const v=new DataView(buf),u=new Uint8Array(buf),out={};let e=buf.byteLength-22;
  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
@@ -485,7 +539,7 @@ async function paquete(file){
  const alto=k=>new DataView(f[k].buffer,f[k].byteOffset).getUint32(20);
  for(const k of keys){
   let u=await durl(f[k]);
-  if(k==='c_enfermera'||k==='c_ayudante')u=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(clean(i));i.onerror=no;i.src=u});
+  if(['c_enfermera','c_ayudante','m_vendedor','m_cliente1','m_cliente2'].includes(k))u=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(clean(i));i.onerror=no;i.src=u});
   localStorage.setItem('art_'+k,u);
   if(f.leader&&(k==='leader'||k.startsWith('npc')))localStorage.setItem('alto_'+k,alto(k)/alto('leader'));
  }
@@ -529,14 +583,15 @@ setInterval(async()=>{
   if(!r)throw new Error('no encuentro la memoria');
   info.textContent='M'+r.map+' X'+r.x+' Y'+r.y;
   if(r.map===0)enJuego=false;else if(!enJuego&&!r.text)enJuego=jugadorEnPantalla(st,r.d);
-  show=enJuego&&(r.map===65||r.map===64)&&!r.battle&&!r.text;
+  show=enJuego&&(r.map===65||r.map===64||r.map===67)&&!r.battle&&!r.text;
   if(show){const nuevo=r.map!==curMap;curMap=r.map;
   if(nuevo){intentos=0;q.length=0;wq.length=0;wx=null;tx=r.x;ty=r.y;if(hero)hero.position.set(tx,0,ty)}
   else if(r.x!==tx||r.y!==ty){
    if(!hero||Math.abs(r.x-tx)+Math.abs(r.y-ty)>2){q.length=0;if(hero)hero.position.set(r.x,0,r.y)}else q.push([r.x,r.y]);
    tx=r.x;ty=r.y}
   dir=r.dir;place();
-  if(hero){(curMap===64?cen:gym).add(hero);if(nuevo)hero.position.set(tx,0,ty)}
+  if(hero){(curMap===64?cen:curMap===67?mart:gym).add(hero);if(nuevo)hero.position.set(tx,0,ty)}
+  if(curMap===67&&mart)leeClientes(st,r.d);
   if(curMap===64&&cen){caminante(st,r.d);}}
   if(cv)cv.style.display=show&&on?'block':'none';
  }catch(e){info.textContent='Visor: '+(e&&e.message||e)}
