@@ -487,6 +487,12 @@ function fromRepo(){
     art[k]={tex,ratio:p.width/p.height,alto:1};cur='';if(k==='leader')wear(leader,art[k])};p.src=clean(img)};
   img.src='sprites/'+list[k]+'.png?t='+Date.now();}
 }
+let enJuego=false;
+function jugadorEnPantalla(st,d){
+ let n=0;
+ for(let e=0;e<40;e++){const p=d+0x300+e*4,y=st[p],x=st[p+1];if((y===76||y===84)&&(x===72||x===80)&&(st[p+2]&127)<12)n|=1<<((y===84)*2+(x===80))}
+ return n===15;
+}
 function read(st){
  for(let i=0;i<st.length-8;i++){
   if(st[i]===119&&st[i+1]===114&&st[i+2]===97&&st[i+3]===109&&st[i+4]===0){
@@ -506,7 +512,8 @@ setInterval(async()=>{
   const st=await gm.getState(),r=read(st);
   if(!r)throw new Error('no encuentro la memoria');
   info.textContent='M'+r.map+' X'+r.x+' Y'+r.y;
-  show=(r.map===65||r.map===64)&&!r.battle&&!r.text;
+  if(r.map===0)enJuego=false;else if(!enJuego&&!r.text)enJuego=jugadorEnPantalla(st,r.d);
+  show=enJuego&&(r.map===65||r.map===64)&&!r.battle&&!r.text;
   if(show){const nuevo=r.map!==curMap;curMap=r.map;
   if(nuevo){intentos=0;q.length=0;wq.length=0;wx=null;tx=r.x;ty=r.y;if(hero)hero.position.set(tx,0,ty)}
   else if(r.x!==tx||r.y!==ty){
