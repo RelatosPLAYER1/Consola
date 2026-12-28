@@ -208,7 +208,7 @@ function build(){
  [['#e8742c','#f4f4f4','#3a6fd0',4,2],['#5a3a22','#3fae6a','#2b4a8a',2,3],['#222222','#2b8fd6','#f2c29a',8,7],['#777777','#dddddd','#444444',7,10]]
   .forEach(([h,s,l,x,z])=>{const p=person(h,s,l);if(z===2)leader=p;p.position.set(x,z===7?-.55:0,z)});
  hero=person('#d8342c','#2f6fd6','#333a55');hero.position.set(tx,0,ty);
- for(const k of SLOTS)load(k[0]);for(const k of['front','back','side'])for(const i of[1,2])load(k+i);
+ for(const k of SLOTS)load(k[0]);fromRepo();for(const k of['front','back','side'])for(const i of[1,2])load(k+i);
 }
 function draw(t){
  requestAnimationFrame(draw);
@@ -257,12 +257,12 @@ function clean(img,part=0,parts=1){
  let a=W,b=H,e=0,f=0;for(let v=0;v<H;v++)for(let u=0;u<W;u++)if(p[(v*W+u)*4+3]>20){a=Math.min(a,u);b=Math.min(b,v);e=Math.max(e,u);f=Math.max(f,v)}
  const o=document.createElement('canvas');o.height=300;o.width=200;
  const k=Math.min(300/(f-b+1),200/(e-a+1)),w=(e-a+1)*k,h=(f-b+1)*k;
- o.getContext('2d').drawImage(c,a,b,e-a+1,f-b+1,(200-w)/2,300-h,w,h);return o.toDataURL('image/png');
+ o.getContext('2d').imageSmoothingEnabled=false;o.getContext('2d').drawImage(c,a,b,e-a+1,f-b+1,(200-w)/2,300-h,w,h);return o.toDataURL('image/png');
 }
 function load(k){
  let u;try{u=localStorage.getItem('art_'+k)}catch(e){}
  if(!u)return;const img=new Image();
- img.onload=()=>{const tex=new THREE.Texture(img);tex.minFilter=THREE.LinearFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
+ img.onload=()=>{const tex=new THREE.Texture(img);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
   art[k]={tex,ratio:img.width/img.height};cur='';if(k==='leader')wear(leader,art[k])};
  img.src=u;
 }
@@ -284,6 +284,15 @@ panel.onchange=e=>{
 };
 const pb=document.createElement('button');pb.textContent='Personajes';pb.style.cssText=btn.style.cssText;
 pb.onclick=()=>{if(!panel.parentNode)document.body.appendChild(panel);panel.hidden=!panel.hidden};box.appendChild(pb);
+// sprites del repositorio: carpeta sprites/
+function fromRepo(){
+ const list={leader:'lider'};
+ for(const[k,n]of[['front','frente'],['back','espalda'],['side','perfil']]){list[k]=n+'_quieto';list[k+'1']=n+'_izq';list[k+'2']=n+'_der'}
+ for(const k in list){const img=new Image();img.onload=()=>{
+   const p=new Image();p.onload=()=>{const tex=new THREE.Texture(p);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
+    art[k]={tex,ratio:p.width/p.height};cur='';if(k==='leader')wear(leader,art[k])};p.src=clean(img)};
+  img.src='sprites/'+list[k]+'.png?t='+Date.now();}
+}
 function read(st){
  for(let i=0;i<st.length-8;i++){
   if(st[i]===119&&st[i+1]===114&&st[i+2]===97&&st[i+3]===109&&st[i+4]===0){
