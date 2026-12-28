@@ -166,7 +166,7 @@ box.innerHTML='<span></span><button style="font:700 13px system-ui;padding:6px 1
 box.hidden=true;
 const info=box.firstChild,btn=box.lastChild;let on=true;
 btn.onclick=()=>{on=!on;btn.textContent=on?'Ver 2D':'Ver 3D'};
-let dir=0,leader,cur='',last=0,moved=-999;const art={};
+let dir=0,leader,cur='',last=0,moved=-999,walked=0;const art={};
 let cv,R,scene,cam,hero,water,tx=4,ty=9,show=false,busy=false;
 const mat=(c,o={})=>new THREE.MeshLambertMaterial(Object.assign({color:c},o));
 function cube(w,h,d,m,x,y,z,p=scene){const k=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);k.position.set(x,y,z);k.castShadow=k.receiveShadow=true;p.add(k);return k}
@@ -208,7 +208,7 @@ function build(){
  [['#e8742c','#f4f4f4','#3a6fd0',4,2],['#5a3a22','#3fae6a','#2b4a8a',2,3],['#222222','#2b8fd6','#f2c29a',8,7],['#777777','#dddddd','#444444',7,10]]
   .forEach(([h,s,l,x,z])=>{const p=person(h,s,l);if(z===2)leader=p;p.position.set(x,z===7?-.55:0,z)});
  hero=person('#d8342c','#2f6fd6','#333a55');hero.position.set(tx,0,ty);
- for(const k of SLOTS)load(k[0]);load('right');load('front2');load('back2');
+ for(const k of SLOTS)load(k[0]);for(const k of['front','back','side'])for(const i of[1,2])load(k+i);
 }
 function draw(t){
  requestAnimationFrame(draw);
@@ -216,7 +216,7 @@ function draw(t){
  const dt=Math.min(.05,(t-(last||t))/1000);last=t;
  const dx=tx-hero.position.x,dz=ty-hero.position.z,dist=Math.hypot(dx,dz);
  if(dist>2.5){hero.position.x=tx;hero.position.z=ty}
- else if(dist>.001){const m=Math.min(dist,dt*(dist>1.2?6:3.8));hero.position.x+=dx/dist*m;hero.position.z+=dz/dist*m;moved=t}
+ else if(dist>.001){const m=Math.min(dist,dt*(dist>1.2?6:3.8));hero.position.x+=dx/dist*m;hero.position.z+=dz/dist*m;moved=t;walked+=m}
  face(t,t-moved<120);
  water.offset.set(t/9000,Math.sin(t/1400)*.08);
  cam.position.set(4.5+(hero.position.x-4.5)*.5,6.2,hero.position.z+5.2);
@@ -240,14 +240,11 @@ function wear(mesh,a,flip){
  mesh.scale.x=flip?-1:1;mesh.material.map=mesh.customDepthMaterial.map=a.tex;mesh.material.needsUpdate=mesh.customDepthMaterial.needsUpdate=true;
 }
 function face(t,walking){
- let k=dir===4?'back':(dir===8||dir===12)?'side':'front';if(dir===12&&art.right)k='right';if(!art[k])k='front';
- const flip=k==='side'&&dir===12,id=k+flip;
- const a=art[k];if(!a)return;
+ let k=dir===4?'back':(dir===8||dir===12)?'side':'front';if(!art[k])k='front';
+ const flip=k==='side'&&dir===12,a=art[k];if(!a)return;
+ const f=walking&&art[k+'1']&&art[k+'2']?art[k+(Math.floor(walked)%2+1)]:a,id=k+flip;
  if(id!==cur){cur=id;wear(hero,a,flip)}
- const two=art[k+'2'],n=Math.floor(t/150)%2;
- let tex=a.tex;
- if(walking)tex=two?(n?two.tex:a.tex):(a.steps?a.steps[n]:a.tex);
- hero.material.map=hero.customDepthMaterial.map=tex;
+ hero.material.map=hero.customDepthMaterial.map=f.tex;
 }
 // recorta la imagen y quita el fondo blanco conectado a los bordes
 function clean(img,part=0,parts=1){
@@ -258,20 +255,15 @@ function clean(img,part=0,parts=1){
  while(q.length){const i=q.pop(),cx=i%W;if(cx)add(i-1);if(cx<W-1)add(i+1);if(i>=W)add(i-W);if(i<W*(H-1))add(i+W)}
  x.putImageData(im,0,0);
  let a=W,b=H,e=0,f=0;for(let v=0;v<H;v++)for(let u=0;u<W;u++)if(p[(v*W+u)*4+3]>20){a=Math.min(a,u);b=Math.min(b,v);e=Math.max(e,u);f=Math.max(f,v)}
- const o=document.createElement('canvas');o.height=300;o.width=Math.max(1,Math.round(300*(e-a+1)/(f-b+1)));
- o.getContext('2d').drawImage(c,a,b,e-a+1,f-b+1,0,0,o.width,300);return o.toDataURL('image/png');
-}
-function step(img,n){
- const W=img.width,H=img.height,cut=Math.round(H*.68),half=Math.round(W/2),up=Math.round(H*.035),c=document.createElement('canvas');c.width=W;c.height=H;
- const x=c.getContext('2d');x.drawImage(img,0,0,W,cut,0,0,W,cut);
- [[0,half],[half,W-half]].forEach(([sx,w],i)=>x.drawImage(img,sx,cut,w,H-cut,sx,cut-(i===n?up:0),w,H-cut));
- const t=new THREE.CanvasTexture(c);t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;return t;
+ const o=document.createElement('canvas');o.height=300;o.width=200;
+ const k=Math.min(300/(f-b+1),200/(e-a+1)),w=(e-a+1)*k,h=(f-b+1)*k;
+ o.getContext('2d').drawImage(c,a,b,e-a+1,f-b+1,(200-w)/2,300-h,w,h);return o.toDataURL('image/png');
 }
 function load(k){
  let u;try{u=localStorage.getItem('art_'+k)}catch(e){}
  if(!u)return;const img=new Image();
  img.onload=()=>{const tex=new THREE.Texture(img);tex.minFilter=THREE.LinearFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
-  art[k]={tex,ratio:img.width/img.height,steps:(k==='front'||k==='back')?[step(img,0),step(img,1)]:null};cur='';if(k==='leader')wear(leader,art[k])};
+  art[k]={tex,ratio:img.width/img.height};cur='';if(k==='leader')wear(leader,art[k])};
  img.src=u;
 }
 const panel=document.createElement('div');panel.hidden=true;
@@ -282,13 +274,11 @@ panel.onchange=e=>{
  const k=e.target.dataset.s,file=e.target.files[0];if(!file)return;
  const img=new Image();
  img.onload=()=>{try{
-  const two=k==='side'&&img.width>img.height;
-  const pair=(k==='front'||k==='back')&&img.width>img.height;
-  if(k==='front'||k==='back'){if(!pair){localStorage.removeItem('art_'+k+'2');delete art[k+'2']}}
-  localStorage.setItem('art_'+k,clean(img,0,two||pair?2:1));
-  if(pair)localStorage.setItem('art_'+k+'2',clean(img,1,2));
-  if(k==='side'){if(two)localStorage.setItem('art_right',clean(img,1,2));else{localStorage.removeItem('art_right');delete art.right}}
-  if(scene){load(k);if(two)load('right');if(pair)load(k+'2')}alert('Imagen guardada')}catch(x){alert('No pude guardarla: '+x.message)}URL.revokeObjectURL(img.src)};
+  const n=k!=='leader'&&img.width>img.height?3:1;
+  for(const i of[1,2]){localStorage.removeItem('art_'+k+i);delete art[k+i]}
+  for(let i=0;i<n;i++)localStorage.setItem('art_'+k+(i||''),clean(img,i,n));
+  if(scene)for(let i=0;i<n;i++)load(k+(i||''));cur='';alert(n===3?'Guardadas 3 poses':'Imagen guardada')
+ }catch(x){alert('No pude guardarla: '+x.message)}URL.revokeObjectURL(img.src)};
  img.onerror=()=>alert('No pude abrir esa imagen');
  img.src=URL.createObjectURL(file);
 };
