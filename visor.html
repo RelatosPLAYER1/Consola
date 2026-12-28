@@ -366,6 +366,14 @@ function caminante(st,d){
 // ---------- Calles de Cerulean, zona sur (mapa 3) ----------
 let calle;const cm={},cajas=[];
 // el edificio se transparenta cuando el jugador pasa por detras
+// camara paralela: los edificios se ven siempre de frente
+let camO;
+function camCalle(){
+ const h=4.9,a=cam.aspect||1.1,p=hero?hero.position:cam.position;
+ if(!camO)camO=new THREE.OrthographicCamera(-1,1,1,-1,.1,100);
+ camO.left=-h*a;camO.right=h*a;camO.top=h;camO.bottom=-h;camO.updateProjectionMatrix();
+ camO.position.set(p.x,9.8,p.z+7);camO.lookAt(p.x,0,p.z-1.4);return camO;
+}
 function veEdificios(){
  for(const b of cajas){const p=hero.position,det=p.x>b.x0-.4&&p.x<b.x1+.4&&p.z<b.zb&&p.z>b.zb-1.5,o=det?.35:1;
   if(o===b.o)continue;b.o=o;for(const m of b.extra){m.transparent=det;m.opacity=det?0:1;m.depthWrite=!det}
@@ -383,21 +391,22 @@ function buildCalle(){
  for(const[k,x0,x1,zb,zf,H,r,col,perf]of [["casa",11.5,17.5,13.5,15.5,1.15,0.3,"#4b6d8b",[[0.999,0.575],[0.9,0.856],[0.802,0.856],[0.798,0.986],[0.758,0.986],[0.757,0.863],[0.099,0.856],[0,0.575],[0,0.027],[0.992,0.007],[0.999,0.048]]],["centro",17.5,21.5,13.5,17.5,1.75,0.4,"#c13b3a",[[0,0.576],[0,0.044],[0.01,0.005],[0.988,0.005],[0.998,0.044],[0.998,0.576],[0.984,0.605],[0.967,0.605],[0.889,0.79],[0.736,0.785],[0.672,0.917],[0.586,0.99],[0.412,0.99],[0.326,0.917],[0.262,0.785],[0.109,0.79],[0.029,0.605]]],["gym",23.5,31.5,15.5,19.5,1.75,0.9,"#5d98b9",[[0.998,0.554],[0.971,0.571],[0.949,0.697],[0.915,0.777],[0.876,0.76],[0.842,0.657],[0.798,0.783],[0.757,0.794],[0.701,0.651],[0.618,0.651],[0.567,0.909],[0.5,1],[0.436,0.92],[0.38,0.651],[0.292,0.651],[0.235,0.794],[0.2,0.789],[0.156,0.669],[0.124,0.76],[0.084,0.777],[0.026,0.571],[0.001,0.554],[0.001,0.006],[0.998,0.006]]],["bicis",11.5,15.5,21.5,25.5,1.75,0.4,"#408a45",[[0,0.571],[0,0.039],[0.01,0.005],[0.988,0.005],[0.998,0.039],[0.998,0.571],[0.984,0.605],[0.967,0.605],[0.893,0.785],[0.734,0.785],[0.678,0.907],[0.607,0.976],[0.439,1],[0.361,0.956],[0.309,0.893],[0.264,0.785],[0.105,0.785],[0.031,0.605]]],["atras",17.5,23.5,23.5,25.5,1.15,0.3,"#4b6c8b",[[0.999,0.575],[0.9,0.856],[0.802,0.856],[0.798,0.986],[0.758,0.986],[0.757,0.863],[0.099,0.856],[0,0.575],[0,0.027],[0.993,0.007]]],["mart",23.5,27.5,21.5,25.5,1.75,0.4,"#3378a7",[[0,0.736],[0,0.157],[0.021,0.087],[0.021,0.039],[0.01,0.004],[0.988,0.004],[0.977,0.039],[0.977,0.087],[0.984,0.094],[0.984,0.134],[0.998,0.154],[0.998,0.736],[0.971,0.791],[0.951,0.803],[0.896,0.961],[0.857,1],[0.141,1],[0.104,0.965],[0.051,0.815]]],["atras",27.5,33.5,23.5,25.5,1.15,0.3,"#4b6c8b",[[0.999,0.575],[0.9,0.856],[0.802,0.856],[0.798,0.986],[0.758,0.986],[0.757,0.863],[0.099,0.856],[0,0.575],[0,0.027],[0.993,0.007]]]]){
   const ms=[],w=x1-x0,D=zf-zb,cx=(x0+x1)/2;
   const sombra=new THREE.Mesh(new THREE.PlaneGeometry(w+.3,D+.3),liso(0x3a3420,{transparent:true,opacity:.28,depthWrite:false}));
-  sombra.rotation.x=-Math.PI/2;sombra.position.set(cx,.012,(zb+zf)/2);scene.add(sombra);
+  sombra.rotation.x=-Math.PI/2;sombra.position.set(cx+.22,.012,(zb+zf)/2);scene.add(sombra);
   const cara=(m,an,al,x,y,z,ry)=>{const p=new THREE.Mesh(new THREE.PlaneGeometry(an,al),m);p.position.set(x,y,z);p.rotation.y=ry;scene.add(p);ms.push(m)};
   cara(tex(k+'_f',0xffffff),w-.08,H,cx,H/2,zf-.02,0);
   cara(tex(k+'_s',0xc4c0b8),D,H,x0+.04,H/2,(zb+zf)/2,-Math.PI/2);
   cara(tex(k+'_s',0xd8d4cc),D,H,x1-.04,H/2,(zb+zf)/2,Math.PI/2);
   const base=new THREE.Color(col),osc=base.clone().multiplyScalar(.7),extra=[];
   const zr=zf+.08,R=([u,v])=>[x0+u*w,H+r*v,zr-v*(zr-zb)],S=([u,v])=>[x0+u*w,H,zr-v*(zr-zb)];
+  if(0){
   // cornisa plana a la altura del muro
   tri([[x0+.04,H-.01,zf],[x1-.04,H-.01,zf],[x1-.04,H-.01,zb],[x0+.04,H-.01,zf],[x1-.04,H-.01,zb],[x0+.04,H-.01,zb]],null,liso(0xcfc8b6),extra);
   // faldon que baja desde el contorno del techo
   const f=[];for(let i=0;i<perf.length;i++){const p=perf[i],q=perf[(i+1)%perf.length];f.push(R(p),R(q),S(q),R(p),S(q),S(p))}
   tri(f,null,liso(osc),extra);
+  }
   tri([[x0,H,zr],[x1,H,zr],[x1,H+r,zb],[x0,H,zr],[x1,H+r,zb],[x0,H+r,zb]],[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]],tex(k+'_r',0xffffff),ms);
-  // al transparentar solo quedan fachada y techo
-  const lados=ms.splice(1,2);for(const m of lados)m.side=0;
+  const lados=ms.splice(1,2);for(const m of lados){m.colorWrite=false;m.depthWrite=false}lados.length=0;
   cajas.push({x0,x1,zb,ms,extra:extra.concat(lados),o:1});
  }
  scene=antes;
@@ -594,7 +603,7 @@ function draw(t){
  if(curMap===3)cam.position.set(hero.position.x,9.8,hero.position.z+7);
  cam.lookAt(cx,0,hero.position.z-(enCentro||enTienda?1.25:.6));
  if(curMap===3)cam.lookAt(hero.position.x,0,hero.position.z-1.4);
- if(curMap===3&&hero)veEdificios();R.render(curMap===3?calle:enCentro?cen:enBici?bici:enTienda?mart:gym,cam);
+ if(curMap===3&&hero)veEdificios();R.render(curMap===3?calle:enCentro?cen:enBici?bici:enTienda?mart:gym,curMap===3?camCalle():cam);
 }
 function place(){
  const g=document.querySelector('#game canvas.ejs_canvas')||document.querySelector('#game canvas');
