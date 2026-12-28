@@ -239,7 +239,7 @@ function build(){
 }
 // ---------- Centro Pokemon de Cerulean (mapa 64) ----------
 let gym,cen,walker,wx=null,wy=0,wdir=0,wwalked=0,wmoved=-999,curMap=0,wid='';const wq=[],cd={},orig={};let intentos=0,diag='';
-const ALTOS={c_banca:.82,c_planta:1.75,c_computadora:1.6,c_curacion:2.6,c_intercambio:2.3,c_pantalla:1.3,c_senor:1.15,c_visitante:1.5,c_recepcion:1.45,c_enfermera:1.4,c_ayudante:1.25,m_oferta:2.2,m_refri:2,m_estante:1.05,m_caja:.55,m_dulces:.42,m_vendedor:1.4,m_cliente1:1.35,m_cliente2:1.35};
+const ALTOS={c_banca:.82,c_planta:1.75,c_computadora:1.6,c_curacion:2.6,c_intercambio:2.3,c_pantalla:1.3,c_senor:1.15,c_visitante:1.5,c_recepcion:1.45,c_enfermera:1.4,c_ayudante:1.25,m_oferta:2.2,m_refri:2,m_estante:1.05,m_caja:.75,m_dulces:.5,m_vendedor:1.5,m_cliente1:1.35,m_cliente2:1.35};
 function hueco(k,x,z){
  const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({alphaTest:.5,side:2}));
  m.position.set(x,0,z);m.rotation.x=-.2;m.visible=false;scene.add(m);(cd[k]=cd[k]||[]).push(m);return m;
@@ -347,24 +347,28 @@ function buildMart(){
  uvMundo(cube(8,.16,8,piso,3.5,-.08,3.5),4,4);
  uvMundo(cube(8.6,2.4,.2,muro,3.5,1.2,-.7),.6,2.4);
  for(const x of[-.65,7.65])uvMundo(cube(.2,1,8.2,muro,x,.5,3.4),.6,2.4);
- // mostrador en 3D alrededor del vendedor
- const caja=(w,d,x,z)=>{uvMundo(cube(w,.62,d,[mad,mad,tapa,mad,mad,mad],x,.31,z),1.5,.62);cube(w+.1,.08,d+.1,tapa,x,.66,z);cube(w+.04,.06,d+.04,azul,x,.03,z)};
- caja(.62,2.5,1.05,5);caja(.95,.45,.2,6.45);
+ // un solo mostrador largo, desde los refrigeradores hasta el frente
+ const fr=cd.mfrente=mat(0xc08a52),go=cd.mgondola=mat(0xe8e2d2),vi=cd.mvitrina=mat(0xbfe0ee),crema=mat(0xf1ecdc),gris=mat(0x7f95ad);
+ const caja=(w,d,x,z)=>{uvMundo(cube(w,.66,d,[fr,fr,mad,mad,fr,fr],x,.33,z),.66,.66);uvMundo(cube(w+.12,.09,d+.06,mad,x,.705,z),.9,3);cube(w+.05,.06,d+.03,azul,x,.03,z)};
+ caja(.8,6.1,1.05,3.55);caja(1.3,.6,0,6.3);
+ cube(.12,.46,1.5,[vi,crema,crema,crema,gris,gris],1.5,.41,4.3);
+ // un solo mueble central, grande y con dos niveles
+ cube(3.8,1.05,1.6,[go,go,crema,gris,go,go],5.5,.53,3.55);cube(3.9,.09,1.7,crema,5.5,1.09,3.55);cube(3.86,.08,1.66,gris,5.5,.04,3.55);
+ cube(3.4,.42,.6,[go,go,crema,gris,go,go],5.5,1.34,3.35);cube(3.5,.07,.7,crema,5.5,1.58,3.35);
  cube(2,.02,1,mat(0x2b6ca8),3.5,.01,7);
  hueco('m_oferta',.45,0);hueco('m_oferta',6.55,0);
  for(const x of[2,3,4,5])hueco('m_refri',x,-.1);
- for(const z of[3.2,4.3])for(const x of[4.55,6.55])hueco('m_estante',x,z);
- hueco('m_estante',.45,1.5);hueco('m_estante',.45,3.1);
- hueco('m_caja',1.05,5).position.y=.7;hueco('m_dulces',1.05,4.1).position.y=.7;hueco('m_dulces',1.05,5.95).position.y=.7;
+ hueco('m_caja',1.05,5.2).position.y=.75;hueco('m_dulces',1.05,3.1).position.y=.75;hueco('m_dulces',1.05,6.1).position.y=.75;
  hueco('m_vendedor',.15,5);
  clientes.length=0;for(const k of['m_cliente1','m_cliente2'])clientes.push({m:hueco(k,3,4),q:[],n:0,x:null,y:0});
  clientes.forEach(c=>c.m.position.y=-9);
  silueta('m_vendedor','VENDEDOR','tienda_vendedor.png');silueta('m_cliente1','CLIENTE 1','tienda_cliente1.png');silueta('m_cliente2','CLIENTE 2','tienda_cliente2.png');
  scene=antes;
- for(const k of['piso','muro','madera','oferta','refri','estante','caja','dulces','vendedor','cliente1','cliente2'])load('m_'+k);
+ for(const k of['piso','muro','madera','frente','vitrina','gondola','oferta','refri','caja','dulces','vendedor','cliente2'])load('m_'+k);for(const k of['front','back','side'])for(const i of['',1,2])load('m_c1_'+k+i);
 }
 function vm(k,tex,img){
- const t={m_piso:cd.mpiso,m_muro:cd.mmuro,m_madera:cd.mmadera}[k];
+ const t={m_piso:cd.mpiso,m_muro:cd.mmuro,m_madera:cd.mmadera,m_frente:cd.mfrente,m_gondola:cd.mgondola,m_vitrina:cd.mvitrina}[k];
+ if(k.startsWith('m_c1_')){clientes[0].wid='';return}
  if(t){tex.wrapS=tex.wrapT=THREE.RepeatWrapping;t.map=tex;t.color.set(0xffffff);t.needsUpdate=true;return}
  (cd[k]||[]).forEach(m=>pon(m,tex,img.width/img.height,ALTOS[k]));
 }
@@ -383,10 +387,21 @@ function leeClientes(st,d){
  });
 }
 function mueveClientes(dt){
+ anima(clientes[0],dt);
  for(const c of clientes){let left=dt*3.73;
   while(left>1e-6&&c.q.length){const p=c.m.position,dx=c.q[0][0]-p.x,dz=c.q[0][1]-p.z,d=Math.hypot(dx,dz);
-   if(d<=left){p.x=c.q[0][0];p.z=c.q[0][1];c.q.shift();left-=d}else{p.x+=dx/d*left;p.z+=dz/d*left;left=0}}
+   if(d>.001)c.h=Math.abs(dx)>Math.abs(dz)?(dx>0?12:8):(dz>0?0:4);
+   if(d<=left){p.x=c.q[0][0];p.z=c.q[0][1];c.q.shift();left-=d;c.walked=(c.walked||0)+d}else{p.x+=dx/d*left;p.z+=dz/d*left;c.walked=(c.walked||0)+left;left=0}}
  }
+}
+// cliente 1: cambia de vista y de pie segun camina
+function anima(c,dt){
+ if(!c)return;const h=c.h||0,camina=c.q.length>0;
+ let k=h===4?'back':(h===8||h===12)?'side':'front';if(!art['m_c1_'+k])k='front';
+ const a=art['m_c1_'+k];if(!a)return;const w=c.walked||0;
+ const f=camina&&art['m_c1_'+k+1]&&art['m_c1_'+k+2]&&(w%1)<.6?art['m_c1_'+k+(Math.floor(w)%2+1)]:a;
+ if(c.wid!==k){c.wid=k;const v=c.m.visible;pon(c.m,a.tex,a.ratio,1.35);c.m.visible=v}
+ c.m.scale.x=k==='side'&&h===8?-1:1;c.m.material.map=f.tex;
 }
 // coordenadas de textura segun la posicion en el mundo, para que las casillas se unan
 function uvMundo(m,su,sv){
@@ -514,6 +529,8 @@ for(const[k,n]of[['front','frente'],['back','espalda'],['side','perfil']]){NOMBR
 for(const k of['piso','muro','intercambio','pantalla','mostrador','tapete','banca','planta','computadora','curacion','senor','visitante','recepcion','enfermera','ayudante'])NOMBRES['centro_'+k]='c_'+k;
 for(const[k,n]of[['front','frente'],['back','espalda'],['side','perfil']]){NOMBRES['nino_'+n+'_quieto']='n_'+k;NOMBRES['nino_'+n+'_paso1']='n_'+k+'1';NOMBRES['nino_'+n+'_paso2']='n_'+k+'2'}
 for(const k of['piso','muro','madera','oferta','refri','estante','caja','dulces','vendedor','cliente1','cliente2'])NOMBRES['tienda_'+k]='m_'+k;
+for(const k of['frente','vitrina','gondola'])NOMBRES['tienda_'+k]='m_'+k;
+for(const[k,n]of[['front','frente'],['back','espalda'],['side','perfil']]){NOMBRES['tienda_c1_'+n+'_quieto']='m_c1_'+k;NOMBRES['tienda_c1_'+n+'_paso1']='m_c1_'+k+'1';NOMBRES['tienda_c1_'+n+'_paso2']='m_c1_'+k+'2'}
 async function unzip(buf){
  const v=new DataView(buf),u=new Uint8Array(buf),out={};let e=buf.byteLength-22;
  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
