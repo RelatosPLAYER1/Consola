@@ -166,6 +166,7 @@ box.innerHTML='<span></span><button style="font:700 13px system-ui;padding:6px 1
 box.hidden=true;
 const info=box.firstChild,btn=box.lastChild;let on=true;
 btn.onclick=()=>{on=!on;btn.textContent=on?'Ver 2D':'Ver 3D'};
+let dir=0,leader,cur='';const art={};
 let cv,R,scene,cam,hero,water,tx=4,ty=9,show=false,busy=false;
 const mat=(c,o={})=>new THREE.MeshLambertMaterial(Object.assign({color:c},o));
 function cube(w,h,d,m,x,y,z,p=scene){const k=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);k.position.set(x,y,z);k.castShadow=k.receiveShadow=true;p.add(k);return k}
@@ -205,12 +206,15 @@ function build(){
  }));
  for(const x of[1.5,4.5,7.5]){cube(1.1,.16,.1,new THREE.MeshBasicMaterial({color:0xfffaf0}),x,1.75,.55);cube(1.2,.06,.14,mat(0x7d8b99),x,1.87,.55)}
  [['#e8742c','#f4f4f4','#3a6fd0',4,2],['#5a3a22','#3fae6a','#2b4a8a',2,3],['#222222','#2b8fd6','#f2c29a',8,7],['#777777','#dddddd','#444444',7,10]]
-  .forEach(([h,s,l,x,z])=>{const p=person(h,s,l);p.position.set(x,z===7?-.55:0,z)});
+  .forEach(([h,s,l,x,z])=>{const p=person(h,s,l);if(z===2)leader=p;p.position.set(x,z===7?-.55:0,z)});
  hero=person('#d8342c','#2f6fd6','#333a55');hero.position.set(tx,0,ty);
+ for(const k of SLOTS)load(k[0]);load('right');
 }
 function draw(t){
  requestAnimationFrame(draw);
  if(!cv||!show||!on)return;
+ face();
+ hero.position.y=Math.abs(tx-hero.position.x)+Math.abs(ty-hero.position.z)>.08?Math.abs(Math.sin(t/70))*.07:0;
  hero.position.x+=(tx-hero.position.x)*.18;hero.position.z+=(ty-hero.position.z)*.18;
  water.offset.set(t/9000,Math.sin(t/1400)*.08);
  cam.position.set(4.5+(hero.position.x-4.5)*.5,6.2,hero.position.z+5.2);
@@ -228,10 +232,56 @@ function place(){
  cv.style.left=g.offsetLeft+(w-W)/2+'px';cv.style.top=g.offsetTop+'px';
  if(cv.width!==Math.floor(W*R.getPixelRatio()))R.setSize(W,h);
 }
+const SLOTS=[['front','Mi personaje: frente'],['back','Mi personaje: espalda'],['side','Mi personaje: perfil (mirando a la izquierda)'],['leader','Líder del gimnasio']];
+function wear(mesh,a,flip){
+ const h=1.2,w=h*a.ratio;mesh.geometry.dispose();mesh.geometry=new THREE.PlaneGeometry(w,h);mesh.geometry.translate(0,h/2,0);
+ mesh.scale.x=flip?-1:1;mesh.material.map=mesh.customDepthMaterial.map=a.tex;mesh.material.needsUpdate=mesh.customDepthMaterial.needsUpdate=true;
+}
+function face(){
+ let k=dir===4?'back':(dir===8||dir===12)?'side':'front';if(dir===12&&art.right)k='right';if(!art[k])k='front';
+ const flip=k==='side'&&dir===12,id=k+flip;
+ if(art[k]&&id!==cur){cur=id;wear(hero,art[k],flip)}
+}
+// recorta la imagen y quita el fondo blanco conectado a los bordes
+function clean(img,part=0,parts=1){
+ const iw=img.width/parts,s=Math.min(1,900/img.height),W=Math.round(iw*s),H=Math.round(img.height*s),c=document.createElement('canvas');c.width=W;c.height=H;
+ const x=c.getContext('2d');x.drawImage(img,part*iw,0,iw,img.height,0,0,W,H);const im=x.getImageData(0,0,W,H),p=im.data,seen=new Uint8Array(W*H),q=[];
+ const add=i=>{if(seen[i])return;seen[i]=1;const j=i*4;if(p[j+3]<20||(p[j]>236&&p[j+1]>236&&p[j+2]>236)){p[j+3]=0;q.push(i)}};
+ for(let i=0;i<W;i++){add(i);add((H-1)*W+i)}for(let i=0;i<H;i++){add(i*W);add(i*W+W-1)}
+ while(q.length){const i=q.pop(),cx=i%W;if(cx)add(i-1);if(cx<W-1)add(i+1);if(i>=W)add(i-W);if(i<W*(H-1))add(i+W)}
+ x.putImageData(im,0,0);
+ let a=W,b=H,e=0,f=0;for(let v=0;v<H;v++)for(let u=0;u<W;u++)if(p[(v*W+u)*4+3]>20){a=Math.min(a,u);b=Math.min(b,v);e=Math.max(e,u);f=Math.max(f,v)}
+ const o=document.createElement('canvas');o.height=300;o.width=Math.max(1,Math.round(300*(e-a+1)/(f-b+1)));
+ o.getContext('2d').drawImage(c,a,b,e-a+1,f-b+1,0,0,o.width,300);return o.toDataURL('image/png');
+}
+function load(k){
+ let u;try{u=localStorage.getItem('art_'+k)}catch(e){}
+ if(!u)return;const img=new Image();
+ img.onload=()=>{const tex=new THREE.Texture(img);tex.minFilter=THREE.LinearFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
+  art[k]={tex,ratio:img.width/img.height};cur='';if(k==='leader')wear(leader,art[k])};
+ img.src=u;
+}
+const panel=document.createElement('div');panel.hidden=true;
+panel.style.cssText='position:fixed;inset:60px 12px auto;z-index:100000;background:#181226;color:#fff;font:14px system-ui;padding:14px;border-radius:12px';
+panel.innerHTML=SLOTS.map(s=>'<label style="display:block;margin-bottom:12px">'+s[1]+'<br><input type="file" accept="image/*" data-s="'+s[0]+'"></label>').join('')+'<button style="padding:8px 16px">Cerrar</button>';
+panel.querySelector('button').onclick=()=>panel.hidden=true;
+panel.onchange=e=>{
+ const k=e.target.dataset.s,file=e.target.files[0];if(!file)return;
+ const img=new Image();
+ img.onload=()=>{try{
+  const two=k==='side'&&img.width>img.height;
+  localStorage.setItem('art_'+k,clean(img,0,two?2:1));
+  if(k==='side'){if(two)localStorage.setItem('art_right',clean(img,1,2));else{localStorage.removeItem('art_right');delete art.right}}
+  if(scene){load(k);if(two)load('right')}alert('Imagen guardada')}catch(x){alert('No pude guardarla: '+x.message)}URL.revokeObjectURL(img.src)};
+ img.onerror=()=>alert('No pude abrir esa imagen');
+ img.src=URL.createObjectURL(file);
+};
+const pb=document.createElement('button');pb.textContent='Personajes';pb.style.cssText=btn.style.cssText;
+pb.onclick=()=>{if(!panel.parentNode)document.body.appendChild(panel);panel.hidden=!panel.hidden};box.appendChild(pb);
 function read(st){
  for(let i=0;i<st.length-8;i++){
   if(st[i]===119&&st[i+1]===114&&st[i+2]===97&&st[i+3]===109&&st[i+4]===0){
-   const d=i+8;return{map:st[d+0x135D],y:st[d+0x1360],x:st[d+0x1361],battle:st[d+0x1056],
+   const d=i+8;return{dir:st[d+0x109],map:st[d+0x135D],y:st[d+0x1360],x:st[d+0x1361],battle:st[d+0x1056],
     text:st[d+0x3A0+240]===0x79||st[d+0x3A0+10]===0x79};
   }
  }
@@ -248,7 +298,7 @@ setInterval(async()=>{
   if(!r)throw new Error('no encuentro la memoria');
   info.textContent='M'+r.map+' X'+r.x+' Y'+r.y;
   show=r.map===65&&!r.battle&&!r.text;
-  if(show){tx=r.x;ty=r.y;place()}
+  if(show){tx=r.x;ty=r.y;dir=r.dir;place()}
   if(cv)cv.style.display=show&&on?'block':'none';
  }catch(e){info.textContent='Visor: '+(e&&e.message||e)}
  busy=false;
