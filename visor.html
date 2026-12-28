@@ -213,8 +213,8 @@ function build(){
  for(const k of SLOTS)load(k[0]);for(const k of['npc1','npc2','npc3'])load(k);fromRepo();for(const k of['front','back','side'])for(const i of[1,2])load(k+i);
 }
 // ---------- Centro Pokemon de Cerulean (mapa 64) ----------
-let gym,cen,walker,wx=null,wy=0,wdir=0,wwalked=0,wmoved=-999,curMap=0,wid='';const wq=[],cd={},orig={};
-const ALTOS={c_banca:.95,c_planta:1.4,c_computadora:1.2,c_curacion:1.4,c_senor:1.15,c_visitante:1.5,c_recepcion:1.45,c_enfermera:1.4,c_ayudante:1.25};
+let gym,cen,walker,wx=null,wy=0,wdir=0,wwalked=0,wmoved=-999,curMap=0,wid='';const wq=[],cd={},orig={};let intentos=0,diag='';
+const ALTOS={c_banca:.95,c_planta:1.4,c_computadora:1.2,c_curacion:2.2,c_intercambio:2,c_senor:1.15,c_visitante:1.5,c_recepcion:1.45,c_enfermera:1.4,c_ayudante:1.25};
 function hueco(k,x,z){
  const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({alphaTest:.5,side:2}));
  m.position.set(x,0,z);m.rotation.x=-.2;m.visible=false;scene.add(m);(cd[k]=cd[k]||[]).push(m);return m;
@@ -227,12 +227,16 @@ function buildCentro(){
  gym=scene;scene=cen=new THREE.Scene();scene.background=new THREE.Color(0x2a1a12);
  scene.add(new THREE.HemisphereLight(0xfff8ee,0x8a7a6a,.85));
  const l=new THREE.DirectionalLight(0xffffff,.2);l.position.set(6,10,9);scene.add(l);
- const piso=cd.piso=mat(0xf0e2c4),pared=cd.pared=mat(0xf29440),frente=cd.frente=mat(0xd81414),rojo=mat(0xe83030),oscuro=mat(0x4a2414);
+ const mc=document.createElement('canvas');mc.width=32;mc.height=96;const g=mc.getContext('2d');
+ const raya=(c,y,h)=>{g.fillStyle=c;g.fillRect(0,y,32,h)};
+ raya('#f7ab5e',0,96);for(let y=12;y<60;y+=8)raya('#ee9a4a',y,2);raya('#fff1d6',0,6);raya('#c96a2a',6,2);raya('#fff1d6',62,4);raya('#d9762f',66,26);raya('#8a4318',92,4);
+ const mt=new THREE.CanvasTexture(mc);mt.wrapS=mt.wrapT=THREE.RepeatWrapping;mt.magFilter=THREE.NearestFilter;
+ const piso=cd.piso=mat(0xf0e2c4),pared=cd.muro=mat(0xffffff,{map:mt}),frente=cd.frente=mat(0xd81414),rojo=mat(0xe83030),oscuro=mat(0x4a2414);
  uvMundo(cube(14,.16,8,piso,6.5,-.08,3.5),1,1);
- uvMundo(cube(14.6,2.4,.2,pared,6.5,1.2,-.75),1,1);
+ uvMundo(cube(14.6,2.4,.2,pared,6.5,1.2,-.75),1,2.4);
  for(const x of[-.7,13.7])uvMundo(cube(.2,1,8.2,pared,x,.5,3.4),1,1);
  for(const x of[10,12]){cube(.95,1.5,.06,oscuro,x,.75,-.62);cube(1.1,.12,.1,rojo,x,1.55,-.6)}
- for(const x of[0,5])uvMundo(cube(.7,1.5,2.4,pared,x,.75,.8),1,1);
+ for(const x of[0,5]){uvMundo(cube(.3,.9,2.4,pared,x,.45,.8),1,.9);cube(.38,.08,2.48,rojo,x,.94,.8)}
  for(let x=1;x<14;x++){if(x===5)continue;
   uvMundo(cube(1,.55,.6,[frente,frente,rojo,frente,frente,frente],x,.275,2),1,.55);cube(1,.07,.7,rojo,x,.585,2)}
  const t=cd.tapete=new THREE.Mesh(new THREE.PlaneGeometry(2,1),new THREE.MeshLambertMaterial({color:0xc01828,alphaTest:.5}));
@@ -241,19 +245,19 @@ function buildCentro(){
  hueco('c_senor',.15,4.05);
  for(const x of[0,1,6,7,12,13])hueco('c_planta',x,6.95);
  hueco('c_computadora',13,3);
- for(const x of[1.5,6.5])hueco('c_curacion',x,0);
+ hueco('c_curacion',1.6,.1);hueco('c_intercambio',7,.1);
  hueco('c_visitante',4,3);hueco('c_recepcion',11,1.5);
  hueco('c_enfermera',3,1.15);hueco('c_ayudante',4,1.15);
  walker=hueco('n_',10,5);
  scene=gym;
- for(const k of['piso','pared','mostrador','tapete'])load('c_'+k);
+ for(const k of['piso','muro','mostrador','tapete'])load('c_'+k);
  for(const k in ALTOS)load(k);
  for(const k of['front','back','side'])for(const i of['',1,2])load('n_'+k+i);
 }
 function vc(k,tex,img){
  if(k.startsWith('n_')){wid='';return}
  const n=k.slice(2);
- if(n==='piso'||n==='pared'||n==='mostrador'){const m=cd[n==='mostrador'?'frente':n];tex.wrapS=tex.wrapT=THREE.RepeatWrapping;m.map=tex;m.color.set(0xffffff);m.needsUpdate=true;return}
+ if(n==='piso'||n==='muro'||n==='mostrador'){const m=cd[n==='mostrador'?'frente':n];tex.wrapS=tex.wrapT=THREE.RepeatWrapping;m.map=tex;m.color.set(0xffffff);m.needsUpdate=true;return}
  if(n==='tapete'){const m=cd.tapete.material;m.map=tex;m.color.set(0xffffff);m.needsUpdate=true;return}
  (cd[k]||[]).forEach(m=>pon(m,tex,img.width/img.height,ALTOS[k]));
 }
@@ -281,7 +285,7 @@ function bloque(st,name){
  return -1;
 }
 function originales(st,d){
- let v=null;
+ let v=null;if(++intentos>60)return;
  for(const[k,x,y,h]of[['c_enfermera',3,1,1.3],['c_ayudante',4,1,.95]]){
   if(art[k]||orig[k])continue;
   for(let n=1;n<15;n++){
@@ -289,8 +293,8 @@ function originales(st,d){
    if(!st[a]||st[b+4]-4!==y||st[b+5]-4!==x)continue;
    const sy=st[a+4]+16,sx=st[a+6]+8,o=[];
    for(let e=0;e<40;e++){const p=d+0x300+e*4;if(st[p]>=sy-4&&st[p]<=sy+11&&st[p+1]>=sx-2&&st[p+1]<=sx+9)o.push([st[p],st[p+1],st[p+2],st[p+3]])}
-   if(o.length!==4)break;
-   if(v===null)v=bloque(st,'vram');if(v<0)return;
+   diag=' s'+o.length;if(o.length!==4)break;
+   if(v===null)v=bloque(st,'vram');if(v<0){diag=' sinvram';return}
    const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d'),mx=Math.min(...o.map(q=>q[1])),my=Math.min(...o.map(q=>q[0]));
    let pix=0;
    for(const[oy,ox,tile,fl]of o)for(let r=0;r<8;r++){
@@ -298,7 +302,7 @@ function originales(st,d){
     for(let u=0;u<8;u++){const bit=fl&32?u:7-u,col=(lo>>bit&1)|(hi>>bit&1)<<1;
      if(col){g.fillStyle=['','#f8f8f8','#5b8fd0','#181818'][col];g.fillRect(ox-mx+u,oy-my+r,1,1);pix++}}
    }
-   if(!pix)break;
+   if(!pix){diag=' vacio';break}
    const tex=new THREE.CanvasTexture(c);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;
    orig[k]=true;cd[k].forEach(m=>pon(m,tex,1,h));break;
   }
@@ -361,7 +365,7 @@ function place(){
  const g=document.querySelector('#game canvas.ejs_canvas')||document.querySelector('#game canvas');
  if(!g)return;
  if(!cv){
-  build();R=new THREE.WebGLRenderer({antialias:true});R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.setPixelRatio(Math.min(devicePixelRatio,2));
+  build();R=new THREE.WebGLRenderer({antialias:true});R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.setPixelRatio(Math.min(devicePixelRatio,1.5));
   cv=R.domElement;cv.style.cssText='position:absolute;pointer-events:none';g.after(cv);requestAnimationFrame(draw);
  }
  const w=g.offsetWidth,h=Math.round(Math.min(g.offsetHeight,w*.9)),W=Math.round(h/.9);
@@ -437,7 +441,7 @@ pb.onclick=()=>{if(!panel.parentNode)document.body.appendChild(panel);panel.hidd
 // paquete: un solo .zip con todos los personajes
 const NOMBRES={lider:'leader',entrenadora:'npc1',nadador:'npc2',guia:'npc3',agua:'tx_agua',madera:'tx_madera',pared:'tx_pared',estatua:'tx_estatua',borde:'tx_borde',tapete:'tx_tapete'};
 for(const[k,n]of[['front','frente'],['back','espalda'],['side','perfil']]){NOMBRES[n+'_quieto']=k;NOMBRES[n+'_paso1']=k+'1';NOMBRES[n+'_paso2']=k+'2'}
-for(const k of['piso','pared','mostrador','tapete','banca','planta','computadora','curacion','senor','visitante','recepcion','enfermera','ayudante'])NOMBRES['centro_'+k]='c_'+k;
+for(const k of['piso','muro','intercambio','mostrador','tapete','banca','planta','computadora','curacion','senor','visitante','recepcion','enfermera','ayudante'])NOMBRES['centro_'+k]='c_'+k;
 for(const[k,n]of[['front','frente'],['back','espalda'],['side','perfil']]){NOMBRES['nino_'+n+'_quieto']='n_'+k;NOMBRES['nino_'+n+'_paso1']='n_'+k+'1';NOMBRES['nino_'+n+'_paso2']='n_'+k+'2'}
 async function unzip(buf){
  const v=new DataView(buf),u=new Uint8Array(buf),out={};let e=buf.byteLength-22;
@@ -501,13 +505,13 @@ setInterval(async()=>{
   info.textContent='M'+r.map+' X'+r.x+' Y'+r.y;
   show=(r.map===65||r.map===64)&&!r.battle&&!r.text;
   if(show){const nuevo=r.map!==curMap;curMap=r.map;
-  if(nuevo){q.length=0;wq.length=0;wx=null;tx=r.x;ty=r.y;if(hero)hero.position.set(tx,0,ty)}
+  if(nuevo){intentos=0;q.length=0;wq.length=0;wx=null;tx=r.x;ty=r.y;if(hero)hero.position.set(tx,0,ty)}
   else if(r.x!==tx||r.y!==ty){
    if(!hero||Math.abs(r.x-tx)+Math.abs(r.y-ty)>2){q.length=0;if(hero)hero.position.set(r.x,0,r.y)}else q.push([r.x,r.y]);
    tx=r.x;ty=r.y}
   dir=r.dir;place();
   if(hero){(curMap===64?cen:gym).add(hero);if(nuevo)hero.position.set(tx,0,ty)}
-  if(curMap===64&&cen){caminante(st,r.d);originales(st,r.d)}}
+  if(curMap===64&&cen){caminante(st,r.d);originales(st,r.d);info.textContent+=diag}}
   if(cv)cv.style.display=show&&on?'block':'none';
  }catch(e){info.textContent='Visor: '+(e&&e.message||e)}
  busy=false;
