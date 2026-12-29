@@ -266,6 +266,13 @@ function build(){
 // ---------- Centro Pokemon de Cerulean (mapa 64) ----------
 let gym,cen,walker,wx=null,wy=0,wdir=0,wwalked=0,wmoved=-999,curMap=0,wid='';const wq=[],cd={},orig={};let intentos=0,diag='';
 const ALTOS={c_banca:.82,c_planta:1.75,c_computadora:1.6,c_curacion:2.6,c_intercambio:2.3,c_pantalla:1.3,c_senor:1.15,c_visitante:1.5,c_recepcion:1.45,c_enfermera:1.4,c_ayudante:1.25,m_oferta:2.2,m_refri:2.2,m_mostrador:1.26,m_estante:1.05,m_caja:.75,m_dulces:.5,m_vendedor:1.5,m_cliente1:1.35,m_cliente2:1.35};
+const GRUESO={c_planta:.4,c_curacion:.55,c_intercambio:.55,c_computadora:.45,c_pantalla:.12};
+function volumen(m,d){
+ (m.userData.capas||[]).forEach(c=>{m.remove(c);c.material.dispose()});
+ const N=Math.ceil(d/.025),lado=new THREE.MeshLambertMaterial({map:m.material.map,color:0x8c8c8c,alphaTest:.5,side:2}),cara=m.material;
+ m.userData.capas=[];
+ for(let i=1;i<=N;i++){const c=new THREE.Mesh(m.geometry,i===N?cara.clone():lado);c.position.z=d*i/N;c.castShadow=m.castShadow;m.add(c);m.userData.capas.push(c)}
+}
 function hueco(k,x,z){
  const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({alphaTest:.5,side:2}));
  m.position.set(x,0,z);m.rotation.x=-.2;m.visible=false;scene.add(m);(cd[k]=cd[k]||[]).push(m);return m;
@@ -308,7 +315,7 @@ function buildCentro(){
  {const c=document.createElement('canvas');c.width=60;c.height=40;const g=c.getContext('2d'),r=(k,x,y,w,h)=>{g.fillStyle=k;g.fillRect(x,y,w,h)};
   r('#3a2418',0,0,60,40);r('#d9dde3',2,2,56,36);r('#1c6f86',6,6,48,28);r('#3fc7c9',8,8,44,24);
   for(const[x,y]of[[10,21],[13,21],[16,21],[19,17],[22,13],[25,21],[28,27],[31,21],[34,21],[37,21],[40,15],[43,21],[46,21]])r('#eafffb',x,y,3,3);
-  const tex=new THREE.CanvasTexture(c);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;pon(pv,tex,1.5,1.15)}
+  const tex=new THREE.CanvasTexture(c);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;pon(pv,tex,1.5,1.15);volumen(pv,.12)}
  hueco('c_visitante',4,3);hueco('c_recepcion',11,1.95);
  hueco('c_enfermera',3,1.15);hueco('c_ayudante',4,1.15);
  walker=hueco('n_',10,5);
@@ -323,7 +330,7 @@ function vc(k,tex,img){
  const n=k.slice(2);
  if(n==='piso'||n==='muro'||n==='mostrador'){const m=cd[n==='mostrador'?'frente':n];tex.wrapS=tex.wrapT=THREE.RepeatWrapping;m.map=tex;m.color.set(0xffffff);m.needsUpdate=true;return}
  if(n==='tapete'){const m=cd.tapete.material;m.map=tex;m.color.set(0xffffff);m.needsUpdate=true;return}
- (cd[k]||[]).forEach(m=>pon(m,tex,img.width/img.height,ALTOS[k]));
+ (cd[k]||[]).forEach(m=>{pon(m,tex,img.width/img.height,ALTOS[k]);const d=GRUESO[k];if(d){if(k!=='c_pantalla'){m.rotation.x=0;if(m.userData.z0===undefined)m.userData.z0=m.position.z;m.position.z=m.userData.z0-d/2}volumen(m,d)}});
 }
 // el nino que camina: posicion y direccion leidas de la memoria
 function paso(t,dt){
@@ -393,7 +400,7 @@ function leeExtras(st,d){
 function camina(e,d){
  const o=e.m.position,paso=Math.abs(o.x-(e.ax??o.x))+Math.abs(o.z-(e.az??o.z));
  e.andado=(e.andado||0)+paso;e.ax=o.x;e.az=o.z;if(paso>.02)e.movio=Date.now();
- anima(e.m,'z_'+e.tipo,d,e.andado,Date.now()-(e.movio||0)<200,e.tipo==='objeto'?.6:e.tipo==='pikachu'?.78:1.26);
+ anima(e.m,'z_'+e.tipo,d,e.andado,Date.now()-(e.movio||0)<200,e.tipo==='objeto'?altoObj():e.tipo==='pikachu'?.78:1.26);
 }
 function leeCalle(st,d){
  for(const c of calleG){
@@ -427,11 +434,14 @@ function mueveCalle(dt){
 // el edificio se transparenta cuando el jugador pasa por detras
 // camara paralela: los edificios se ven siempre de frente
 let camO;
+let comoJuego=true,bEnc=null;
 function camCalle(){
- const h=4.9,a=cam.aspect||1.1,p=hero?hero.position:cam.position;
+ if(!bEnc){bEnc=document.createElement('button');bEnc.textContent='Vista amplia';bEnc.style.cssText='font:700 13px system-ui;padding:6px 10px;border-radius:6px;border:0';bEnc.onclick=()=>{comoJuego=!comoJuego;bEnc.textContent=comoJuego?'Vista amplia':'Vista juego'};box.appendChild(bEnc)}
+ const p=hero?hero.position:cam.position;
  if(!camO)camO=new THREE.OrthographicCamera(-1,1,1,-1,.1,100);
- camO.left=-h*a;camO.right=h*a;camO.top=h;camO.bottom=-h;camO.updateProjectionMatrix();
- camO.position.set(p.x,9.8,p.z+7);camO.lookAt(p.x,0,p.z-1.4);return camO;
+ if(comoJuego){const v=4.5*9.8/Math.hypot(9.8,8.4);camO.left=-5;camO.right=5;camO.top=v;camO.bottom=-v;camO.position.set(p.x+.5,9.8,p.z+8.4);camO.lookAt(p.x+.5,0,p.z)}
+ else{const h=4.9,a=cam.aspect||1.1;camO.left=-h*a;camO.right=h*a;camO.top=h;camO.bottom=-h;camO.position.set(p.x,9.8,p.z+7);camO.lookAt(p.x,0,p.z-1.4)}
+ camO.updateProjectionMatrix();return camO;
 }
 function veEdificios(){
  for(const b of cajas){const p=hero.position,det=p.x>b.x0-.4&&p.x<b.x1+.4&&p.z<b.zb&&p.z>b.zb-1.5,o=det?.35:1;
@@ -443,7 +453,7 @@ function buildCalle(){
  const s=cm.suelo=new THREE.MeshBasicMaterial({color:0xd6c8a4});
  const p=new THREE.Mesh(new THREE.PlaneGeometry(40,36),s);p.rotation.x=-Math.PI/2;p.position.set(19.5,0,17.5);scene.add(p);
  const pieza=(k,x,z,w)=>{const m=hueco('z_'+k,x,z);(cm[k]=cm[k]||[]).push([m,w])};
- for(const[k,x,y,w]of [["arbol",6,28,1.25],["arbol",7,28,1.25],["arbol",8,28,1.25],["arbol",9,28,1.25],["arbol",10,28,1.25],["arbol",11,28,1.25],["arbol",12,28,1.25],["arbol",13,28,1.25],["arbol",14,28,1.25],["arbol",15,28,1.25],["arbol",18,28,1.25],["arbol",20,28,1.25],["arbol",21,28,1.25],["arbol",22,28,1.25],["arbol",23,28,1.25],["arbol",24,28,1.25],["arbol",25,28,1.25],["arbol",26,28,1.25],["arbol",27,28,1.25],["arbol",28,28,1.25],["arbol",29,28,1.25],["arbol",30,28,1.25],["arbol",31,28,1.25],["arbol",32,28,1.25],["arbol",33,28,1.25],["arbol",34,28,1.25],["arbol",35,28,1.25],["arbol",15,29,1.25],["arbol",18,29,1.25],["arbusto",19,28.009999999999998,0.85],["poste",7,13,0.62],["poste",7,14,0.62],["poste",7,15,0.62],["poste",7,16,0.62],["poste",7,17,0.62],["poste",4,17,0.62],["poste",5,17,0.62],["poste",6,17,0.62],["poste",4,20,0.62],["poste",4,21,0.62],["poste",4,22,0.62],["poste",4,23,0.62],["poste",4,24,0.62],["poste",4,25,0.62],["poste",4,26,0.62],["poste",4,27,0.62],["poste",4,28,0.62],["poste",4,29,0.62],["poste",4,30,0.62],["poste",5,28,0.62],["poste",38,18,0.62],["poste",38,19,0.62],["poste",38,20,0.62],["poste",38,21,0.62],["poste",38,22,0.62],["poste",38,23,0.62],["poste",38,24,0.62],["poste",38,25,0.62],["poste",38,26,0.62],["letrero_ciudad",23,19,1.25],["letrero_gym",27,21,1.25],["letrero_bici",11,25,1.25],["letrero_tips",17,29,1.25],["criatura",28,26,0.8],["poste",7,6,0.62],["poste",7,7,0.62],["poste",7,8,0.62],["poste",7,9,0.62],["poste",7,10,0.62],["poste",7,11,0.62],["poste",7,12,0.62],["poste",0,17,0.62],["poste",1,17,0.62],["poste",2,17,0.62],["poste",3,17,0.62],["poste",0,20,0.62],["poste",1,20,0.62],["poste",2,20,0.62],["poste",3,20,0.62],["arbol",8,6,1.25],["arbol",9,6,1.25],["arbol",10,6,1.25],["arbol",11,6,1.25],["arbol",12,6,1.25],["arbol",13,6,1.25],["arbol",14,6,1.25],["arbol",15,6,1.25],["arbol",16,6,1.25],["arbol",17,6,1.25],["arbol",18,6,1.25],["arbol",19,8,1.25],["arbol",19,9,1.25],["arbol",22,8,1.25],["arbol",22,9,1.25],["arbol",25,8,1.25],["arbol",25,9,1.25],["arbol",34,8,1.25],["arbol",34,9,1.25],["arbol",35,8,1.25],["arbol",35,9,1.25],["arbol",36,8,1.25],["arbol",36,9,1.25],["poste",-8,17,0.62],["poste",-7,17,0.62],["poste",-6,17,0.62],["poste",-5,17,0.62],["poste",-4,17,0.62],["poste",-3,17,0.62],["poste",-2,17,0.62],["poste",-1,17,0.62],["poste",-8,20,0.62],["poste",-7,20,0.62],["poste",-6,20,0.62],["poste",-5,20,0.62],["poste",-4,20,0.62],["poste",-3,20,0.62],["poste",-2,20,0.62],["poste",-1,20,0.62]])pieza(k,x,y+.2,w);
+ for(const[k,x,y,w]of [["arbol",6,28,1.25],["arbol",7,28,1.25],["arbol",8,28,1.25],["arbol",9,28,1.25],["arbol",10,28,1.25],["arbol",11,28,1.25],["arbol",12,28,1.25],["arbol",13,28,1.25],["arbol",14,28,1.25],["arbol",15,28,1.25],["arbol",18,28,1.25],["arbol",20,28,1.25],["arbol",21,28,1.25],["arbol",22,28,1.25],["arbol",23,28,1.25],["arbol",24,28,1.25],["arbol",25,28,1.25],["arbol",26,28,1.25],["arbol",27,28,1.25],["arbol",28,28,1.25],["arbol",29,28,1.25],["arbol",30,28,1.25],["arbol",31,28,1.25],["arbol",32,28,1.25],["arbol",33,28,1.25],["arbol",34,28,1.25],["arbol",35,28,1.25],["arbol",15,29,1.25],["arbol",18,29,1.25],["arbusto",19,28.009999999999998,0.85],["poste",7,13,0.62],["poste",7,14,0.62],["poste",7,15,0.62],["poste",7,16,0.62],["poste",7,17,0.62],["poste",4,17,0.62],["poste",5,17,0.62],["poste",6,17,0.62],["poste",4,20,0.62],["poste",4,21,0.62],["poste",4,22,0.62],["poste",4,23,0.62],["poste",4,24,0.62],["poste",4,25,0.62],["poste",4,26,0.62],["poste",4,27,0.62],["poste",4,28,0.62],["poste",4,29,0.62],["poste",4,30,0.62],["poste",5,28,0.62],["poste",38,18,0.62],["poste",38,19,0.62],["poste",38,20,0.62],["poste",38,21,0.62],["poste",38,22,0.62],["poste",38,23,0.62],["poste",38,24,0.62],["poste",38,25,0.62],["poste",38,26,0.62],["letrero_ciudad",23,19,1.25],["letrero_gym",27,21,1.25],["letrero_bici",11,25,1.25],["letrero_tips",17,29,1.25],["criatura",28,26,0.55],["poste",7,6,0.62],["poste",7,7,0.62],["poste",7,8,0.62],["poste",7,9,0.62],["poste",7,10,0.62],["poste",7,11,0.62],["poste",7,12,0.62],["poste",0,17,0.62],["poste",1,17,0.62],["poste",2,17,0.62],["poste",3,17,0.62],["poste",0,20,0.62],["poste",1,20,0.62],["poste",2,20,0.62],["poste",3,20,0.62],["arbol",8,6,1.25],["arbol",9,6,1.25],["arbol",10,6,1.25],["arbol",11,6,1.25],["arbol",12,6,1.25],["arbol",13,6,1.25],["arbol",14,6,1.25],["arbol",15,6,1.25],["arbol",16,6,1.25],["arbol",17,6,1.25],["arbol",18,6,1.25],["arbol",19,8,1.25],["arbol",19,9,1.25],["arbol",22,8,1.25],["arbol",22,9,1.25],["arbol",25,8,1.25],["arbol",25,9,1.25],["arbol",34,8,1.25],["arbol",34,9,1.25],["arbol",35,8,1.25],["arbol",35,9,1.25],["arbol",36,8,1.25],["arbol",36,9,1.25],["poste",-8,17,0.62],["poste",-7,17,0.62],["poste",-6,17,0.62],["poste",-5,17,0.62],["poste",-4,17,0.62],["poste",-3,17,0.62],["poste",-2,17,0.62],["poste",-1,17,0.62],["poste",-8,20,0.62],["poste",-7,20,0.62],["poste",-6,20,0.62],["poste",-5,20,0.62],["poste",-4,20,0.62],["poste",-3,20,0.62],["poste",-2,20,0.62],["poste",-1,20,0.62]])pieza(k,x,y+.2,w);
  extra={};
  for(const c of calleG){c.m=hueco('z_n_'+c.p,0,0);c.m.position.y=-9;c.n=c.wid=undefined;c.q=[]}
  let propia;try{propia=localStorage.getItem('art_z_criatura')}catch(e){}
@@ -569,7 +579,7 @@ function buildRuta(){
  for(const k of ["flores", "hierba", "r35_suelo", "r35_fondo", "r35_lado", "r35_cima", "r35_roca"])load('z_'+k);
 }
 const RANURAS35=['z_entrenador','z_rocket','z_gary','z_pikachu','z_objeto'];
-function ranura(n){let p;try{p=localStorage.getItem('art_z_'+n)}catch(e){}const k=p?'z_'+n:'z_'+n+'_sil';if(!art[k])load(k);return k}
+function altoObj(){const a=art[ranura('objeto')];return .4/(a&&a.ratio||1)} function ranura(n){let p;try{p=localStorage.getItem('art_z_'+n)}catch(e){}const k=p?'z_'+n:'z_'+n+'_sil';if(!art[k])load(k);return k}
 function leeRuta(st,d){
  const px=st[d+0x1361],py=st[d+0x1360];
  for(let n=1;n<16;n++){
@@ -582,7 +592,7 @@ function leeRuta(st,d){
    e=gente35[n]={m,id,tipo}
   }
   const k=ranura(e.tipo),a=art[k];
-  if(a&&e.k!==k){e.k=k;const h=e.tipo==='objeto'?.6:e.tipo==='pikachu'?.78:1.26;pon(e.m,a.tex,a.ratio,h)}
+  if(a&&e.k!==k){e.k=k;const h=e.tipo==='objeto'?altoObj():e.tipo==='pikachu'?.78:1.26;pon(e.m,a.tex,a.ratio,h)}
   const cerca=Math.abs(x-px)<=4&&Math.abs(y-py)<=4;
   if(st[d+0x102+16*n]!==255)e.oculto=false;else if(cerca)e.oculto=true;
   const o=e.m.position;
@@ -746,7 +756,7 @@ function viste(n,tex,img){
   deco.estatuas.forEach(s=>scene.remove(s));deco.piedras.forEach(s=>s.visible=false);
   const h=1.5,geo=new THREE.PlaneGeometry(h*img.width/img.height,h);geo.translate(0,h/2,0);
   deco.estatuas=deco.pos.map(([x,z])=>{const s=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:tex,alphaTest:.5,side:2}));
-   s.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:tex,alphaTest:.5});s.castShadow=true;s.position.set(x,0,z);s.rotation.x=-.2;scene.add(s);return s});
+   s.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:tex,alphaTest:.5});s.castShadow=true;s.position.set(x,0,z-.22);volumen(s,.45);scene.add(s);return s});
   return;
  }
  if(n==='borde'){deco.trim.map=tex;deco.trim.color.set(0xffffff);deco.trim.needsUpdate=true;deco.topes.forEach(m=>m.scale.set(1.22,1,1.22));return}
@@ -1008,7 +1018,7 @@ setInterval(async()=>{
   box.hidden=false;
   const st=await gm.getState(),r=read(st);
   if(!r)throw new Error('no encuentro la memoria');
-  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v68';window.__ultimo={st,pos:info.textContent};
+  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v72';window.__ultimo={st,pos:info.textContent};
   if(r.map===0)enJuego=false;else if(!enJuego&&!r.text)enJuego=jugadorEnPantalla(st,r.d);
   const espera=esperaMapa(r);
   show=!espera&&enJuego&&(r.map===35||r.map===3||r.map===63||r.map===230||r.map===65||r.map===64||r.map===66||r.map===67)&&!r.battle&&!r.text;
