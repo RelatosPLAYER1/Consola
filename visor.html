@@ -366,6 +366,28 @@ function caminante(st,d){
 // ---------- Calles de Cerulean, zona sur (mapa 3) ----------
 let calle;const cm={},cajas=[];
 const calleG=[{p:'chico',x:[2,16],y:[19,23]},{p:'chica',x:[6,18],y:[24,29]},{p:'senor',x:[30,32],y:[19,21]},{p:'joven',x:[29,29],y:[25,27]},{p:'guardia',x:[4,4],y:[12,12]},{p:'poli1',x:[27,27],y:[12,12]},{p:'poli2',x:[28,28],y:[12,12]}];
+let extra={};
+function figura(n){
+ const c=document.createElement('canvas');c.width=128;c.height=192;const g=c.getContext('2d');
+ g.fillStyle='#18181e';g.beginPath();g.arc(64,48,36,0,7);g.fill();g.beginPath();g.moveTo(22,190);g.lineTo(32,100);g.quadraticCurveTo(64,74,96,100);g.lineTo(106,190);g.closePath();g.fill();
+ g.fillStyle='#fff';g.font='bold 34px sans-serif';g.textAlign='center';g.fillText('N'+n,64,150);
+ const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;return t;
+}
+function leeExtras(st,d){
+ const px=st[d+0x1361],py=st[d+0x1360];
+ for(let n=1;n<16;n++){
+  let e=extra[n];
+  const x=st[d+0x205+16*n]-4,y=st[d+0x204+16*n]-4;
+  const libre=st[d+0x100+16*n]&&!calleG.some(o=>o.n===n&&o.m)&&!(Math.abs(x-26)<2&&Math.abs(y-13)<2)&&x>=0&&y>=0&&x<64&&y<64;
+  if(!libre){if(e)e.m.position.y=-9;continue}
+  if(!e){e=extra[n]={m:hueco('z_extra'+n,x,y)};pon(e.m,figura(n),128/192,1.2)}
+  const dx=x-px,dy=y-py,cerca=dx>=-4&&dx<=5&&dy>=-4&&dy<=4;
+  if(st[d+0x102+16*n]!==255)e.oculto=false;else if(cerca)e.oculto=true;
+  const o=e.m.position;
+  if(Math.abs(x-o.x)+Math.abs(y-o.z)>2){o.x=x;o.z=y}else{o.x+=(x-o.x)*.35;o.z+=(y-o.z)*.35}
+  o.y=e.oculto?-9:0;
+ }
+}
 function leeCalle(st,d){
  for(const c of calleG){
   if(!c.m)continue;
@@ -376,6 +398,7 @@ function leeCalle(st,d){
   if(c.cx===undefined||Math.abs(x-c.cx)+Math.abs(y-c.cy)>2){c.q=[];c.m.position.set(x,0,y)}else if(x!==c.cx||y!==c.cy)c.q.push([x,y]);
   c.cx=x;c.cy=y;c.f=st[d+0x109+16*n]&12;c.m.position.y=0;
  }
+ leeExtras(st,d);
 }
 function mueveCalle(dt){
  for(const c of calleG){if(!c.m||c.n===undefined)continue;let left=dt*3.73;
@@ -411,6 +434,7 @@ function buildCalle(){
  const p=new THREE.Mesh(new THREE.PlaneGeometry(40,36),s);p.rotation.x=-Math.PI/2;p.position.set(19.5,0,17.5);scene.add(p);
  const pieza=(k,x,z,w)=>{const m=hueco('z_'+k,x,z);(cm[k]=cm[k]||[]).push([m,w])};
  for(const[k,x,y,w]of [["arbol",6,28,1.25],["arbol",7,28,1.25],["arbol",8,28,1.25],["arbol",9,28,1.25],["arbol",10,28,1.25],["arbol",11,28,1.25],["arbol",12,28,1.25],["arbol",13,28,1.25],["arbol",14,28,1.25],["arbol",15,28,1.25],["arbol",18,28,1.25],["arbol",20,28,1.25],["arbol",21,28,1.25],["arbol",22,28,1.25],["arbol",23,28,1.25],["arbol",24,28,1.25],["arbol",25,28,1.25],["arbol",26,28,1.25],["arbol",27,28,1.25],["arbol",28,28,1.25],["arbol",29,28,1.25],["arbol",30,28,1.25],["arbol",31,28,1.25],["arbol",32,28,1.25],["arbol",33,28,1.25],["arbol",34,28,1.25],["arbol",35,28,1.25],["arbol",15,29,1.25],["arbol",18,29,1.25],["arbusto",19,28.009999999999998,0.85],["poste",7,13,0.62],["poste",7,14,0.62],["poste",7,15,0.62],["poste",7,16,0.62],["poste",7,17,0.62],["poste",4,17,0.62],["poste",5,17,0.62],["poste",6,17,0.62],["poste",4,20,0.62],["poste",4,21,0.62],["poste",4,22,0.62],["poste",4,23,0.62],["poste",4,24,0.62],["poste",4,25,0.62],["poste",4,26,0.62],["poste",4,27,0.62],["poste",4,28,0.62],["poste",4,29,0.62],["poste",4,30,0.62],["poste",5,28,0.62],["poste",38,18,0.62],["poste",38,19,0.62],["poste",38,20,0.62],["poste",38,21,0.62],["poste",38,22,0.62],["poste",38,23,0.62],["poste",38,24,0.62],["poste",38,25,0.62],["poste",38,26,0.62],["letrero_ciudad",23,19,1.25],["letrero_gym",27,21,1.25],["letrero_bici",11,25,1.25],["letrero_tips",17,29,1.25],["criatura",28,26,0.8],["poste",7,6,0.62],["poste",7,7,0.62],["poste",7,8,0.62],["poste",7,9,0.62],["poste",7,10,0.62],["poste",7,11,0.62],["poste",7,12,0.62],["poste",0,17,0.62],["poste",1,17,0.62],["poste",2,17,0.62],["poste",3,17,0.62],["poste",0,20,0.62],["poste",1,20,0.62],["poste",2,20,0.62],["poste",3,20,0.62],["arbol",8,6,1.25],["arbol",9,6,1.25],["arbol",10,6,1.25],["arbol",11,6,1.25],["arbol",12,6,1.25],["arbol",13,6,1.25],["arbol",14,6,1.25],["arbol",15,6,1.25],["arbol",16,6,1.25],["arbol",17,6,1.25],["arbol",18,6,1.25],["arbol",19,8,1.25],["arbol",19,9,1.25],["arbol",22,8,1.25],["arbol",22,9,1.25],["arbol",25,8,1.25],["arbol",25,9,1.25],["arbol",34,8,1.25],["arbol",34,9,1.25],["arbol",35,8,1.25],["arbol",35,9,1.25],["arbol",36,8,1.25],["arbol",36,9,1.25],["poste",-8,17,0.62],["poste",-7,17,0.62],["poste",-6,17,0.62],["poste",-5,17,0.62],["poste",-4,17,0.62],["poste",-3,17,0.62],["poste",-2,17,0.62],["poste",-1,17,0.62],["poste",-8,20,0.62],["poste",-7,20,0.62],["poste",-6,20,0.62],["poste",-5,20,0.62],["poste",-4,20,0.62],["poste",-3,20,0.62],["poste",-2,20,0.62],["poste",-1,20,0.62]])pieza(k,x,y+.2,w);
+ extra={};
  for(const c of calleG){c.m=hueco('z_n_'+c.p,0,0);c.m.position.y=-9;c.n=c.wid=undefined;c.q=[]}
  let propia;try{propia=localStorage.getItem('art_z_criatura')}catch(e){}
  let pp;try{pp=localStorage.getItem('art_z_policia')}catch(e){}
