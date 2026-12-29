@@ -391,8 +391,10 @@ function leeExtras(st,d){
 function leeCalle(st,d){
  for(const c of calleG){
   if(!c.m)continue;
+  if(c.n!==undefined){const x=st[d+0x205+16*c.n]-4,y=st[d+0x204+16*c.n]-4;
+   if(!st[d+0x100+16*c.n]||st[d+0x100+16*c.n]!==c.id||x<c.x[0]-4||x>c.x[1]+4||y<c.y[0]-4||y>c.y[1]+4){c.n=c.wid=c.cx=undefined;c.q=[]}}
   if(c.n===undefined)for(let n=1;n<16;n++){if(!st[d+0x100+16*n]||calleG.some(o=>o.n===n))continue;
-   const x=st[d+0x205+16*n]-4,y=st[d+0x204+16*n]-4;if(x>=c.x[0]&&x<=c.x[1]&&y>=c.y[0]&&y<=c.y[1]){c.n=n;break}}
+   const x=st[d+0x205+16*n]-4,y=st[d+0x204+16*n]-4;if(x>=c.x[0]&&x<=c.x[1]&&y>=c.y[0]&&y<=c.y[1]){c.n=n;c.id=st[d+0x100+16*n];break}}
   if(c.n===undefined){c.m.position.y=-9;continue}
   const n=c.n,x=st[d+0x205+16*n]-4,y=st[d+0x204+16*n]-4;
   if(c.cx===undefined||Math.abs(x-c.cx)+Math.abs(y-c.cy)>2){c.q=[];c.m.position.set(x,0,y)}else if(x!==c.cx||y!==c.cy)c.q.push([x,y]);
