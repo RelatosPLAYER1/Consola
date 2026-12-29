@@ -266,12 +266,72 @@ function build(){
 // ---------- Centro Pokemon de Cerulean (mapa 64) ----------
 let gym,cen,walker,wx=null,wy=0,wdir=0,wwalked=0,wmoved=-999,curMap=0,wid='';const wq=[],cd={},orig={};let intentos=0,diag='';
 const ALTOS={c_banca:.82,c_planta:1.75,c_computadora:1.6,c_curacion:2.6,c_intercambio:2.3,c_pantalla:1.3,c_senor:1.15,c_visitante:1.5,c_recepcion:1.45,c_enfermera:1.4,c_ayudante:1.25,m_oferta:2.2,m_refri:2.2,m_mostrador:1.26,m_estante:1.05,m_caja:.75,m_dulces:.5,m_vendedor:1.5,m_cliente1:1.35,m_cliente2:1.35};
-const GRUESO={c_planta:.4,c_curacion:.55,c_intercambio:.55,c_computadora:.45,c_pantalla:.12};
+const GRUESO={c_curacion:.55,c_intercambio:.55,c_computadora:.45,c_pantalla:.12};
+function lienzo(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function texPix(c){const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;return t}
+function limpia(m){(m.userData.capas||[]).forEach(c=>{m.remove(c);if(c.material.dispose)c.material.dispose()});m.userData.capas=[]}
+// silueta lisa: cada altura toma el color del borde de la imagen original (sin repetir el dibujo)
+function siluetaLisa(img){
+ const w=img.width,h=img.height,c=lienzo(w,h),g=c.getContext('2d');g.drawImage(img,0,0);
+ const p=g.getImageData(0,0,w,h),d=p.data,filas=[];
+ for(let y=0;y<h;y++){
+  const op=[];for(let x=0;x<w;x++){const i=4*(y*w+x);if(d[i+3]>127)op.push(i)}
+  const n=Math.max(1,Math.round(op.length*.18));
+  const col=op.slice(0,n).concat(op.slice(-n)).filter(i=>d[i]*.3+d[i+1]*.59+d[i+2]*.11>70);
+  filas.push(col.length?[0,1,2].map(k=>col.map(i=>d[i+k]).sort((a,b)=>a-b)[col.length>>1]):null);
+ }
+ const s=Math.max(2,Math.round(h*.04));
+ for(let y=0;y<h;y++){
+  const v=filas.slice(Math.max(0,y-s),y+s+1).filter(Boolean);
+  const k=v.length?[0,1,2].map(j=>v.map(a=>a[j]).sort((a,b)=>a-b)[v.length>>1]):[170,170,175];
+  for(let x=0;x<w;x++){const i=4*(y*w+x);if(d[i+3]>127){d[i]=k[0];d[i+1]=k[1];d[i+2]=k[2];d[i+3]=255}}
+ }
+ g.putImageData(p,0,0);return c;
+}
 function volumen(m,d){
- (m.userData.capas||[]).forEach(c=>{m.remove(c);c.material.dispose()});
- const N=Math.ceil(d/.025),lado=new THREE.MeshLambertMaterial({map:m.material.map,color:0x8c8c8c,alphaTest:.5,side:2}),cara=m.material;
- m.userData.capas=[];
- for(let i=1;i<=N;i++){const c=new THREE.Mesh(m.geometry,i===N?cara.clone():lado);c.position.z=d*i/N;c.castShadow=m.castShadow;m.add(c);m.userData.capas.push(c)}
+ limpia(m);
+ try{
+  const cara=m.material,Mat=cara.isMeshLambertMaterial?THREE.MeshLambertMaterial:THREE.MeshBasicMaterial;
+  const lado=new Mat({map:texPix(siluetaLisa(cara.map.image)),color:0xe6e6e6,alphaTest:.5,side:2});
+  const N=Math.ceil(d/.012);
+  for(let i=1;i<=N;i++){const c=new THREE.Mesh(m.geometry,i===N?cara.clone():lado);c.position.z=d*i/N;c.castShadow=m.castShadow;if(m.customDepthMaterial)c.customDepthMaterial=m.customDepthMaterial;m.add(c);m.userData.capas.push(c)}
+ }catch(e){console.log('volumen',e)}
+}
+// maceta con cuerpo en 3D y hojas planas; ocupa lo mismo que bloquea el juego
+function partesPlanta(img){
+ const w=img.width,h=img.height,c=lienzo(w,h),g=c.getContext('2d');g.drawImage(img,0,0);
+ const d=g.getImageData(0,0,w,h).data,verde=i=>d[i+1]>d[i]*1.08&&d[i+1]>d[i+2]*1.05;
+ let corte=Math.round(h*.65);
+ for(let y=h-1;y>0;y--){let o=0,v=0;for(let x=0;x<w;x++){const i=4*(y*w+x);if(d[i+3]>127){o++;if(verde(i))v++}}if(o&&v/o>.35){corte=y+1;break}}
+ corte=Math.min(Math.round(h*.8),Math.max(Math.round(h*.55),corte));
+ let x0=w,x1=0;const s=[0,0,0];let n=0;
+ for(let y=corte;y<h;y++)for(let x=0;x<w;x++){const i=4*(y*w+x);if(d[i+3]>127&&!verde(i)){x0=Math.min(x0,x);x1=Math.max(x1,x);if(d[i]+d[i+1]+d[i+2]>210){s[0]+=d[i];s[1]+=d[i+1];s[2]+=d[i+2];n++}}}
+ if(x1<=x0){x0=Math.round(w*.3);x1=Math.round(w*.7)}
+ const color=n?s.map(v=>Math.round(v/n)):[225,225,230];
+ const pot=lienzo(x1-x0+1,h-corte),gp=pot.getContext('2d');gp.fillStyle='rgb('+color+')';gp.fillRect(0,0,pot.width,pot.height);gp.drawImage(img,x0,corte,pot.width,pot.height,0,0,pot.width,pot.height);
+ const hojas=lienzo(w,corte);hojas.getContext('2d').drawImage(img,0,0,w,corte,0,0,w,corte);
+ return{pot,hojas,color,anchoPot:(x1-x0+1)/w};
+}
+function maceta(m){
+ const u=m.userData;
+ if(u.x0===undefined){u.x0=m.position.x;u.par=Math.abs(m.position.z-6.95)<.01}
+ limpia(m);
+ try{
+  const p=partesPlanta(m.material.map.image);
+  // en el Centro, cada pareja es una sola planta grande de 2x2 casillas
+  if(u.par&&[1,7,13].includes(u.x0)){m.visible=false;return}
+  const W=u.par?2:1.2,alto=u.par?.65:.5,fondo=u.par?1:.7,ancho=Math.min(W*.68,Math.max(W*.45,W*p.anchoPot));
+  if(u.par){m.position.x=u.x0+.5;m.position.z=6.8}
+  m.rotation.x=0;m.material.visible=false;
+  const basico=o=>new THREE.MeshBasicMaterial(o),rgb=k=>(Math.round(p.color[0]*k)<<16)|(Math.round(p.color[1]*k)<<8)|Math.round(p.color[2]*k);
+  const costado=basico({color:rgb(.86)}),frente=basico({map:texPix(p.pot)}),tierra=basico({color:0x4a3020});
+  const caja=new THREE.Mesh(new THREE.BoxGeometry(ancho,alto,fondo),[costado,costado,basico({color:rgb(.96)}),costado,frente,costado]);
+  caja.position.y=alto/2;
+  const suelo=new THREE.Mesh(new THREE.BoxGeometry(ancho*.82,.02,fondo*.82),tierra);suelo.position.y=alto+.011;
+  const hh=u.par?.95:.85,hojas=new THREE.Mesh(new THREE.PlaneGeometry(W,hh),basico({map:texPix(p.hojas),alphaTest:.5,side:2}));
+  hojas.position.y=alto+hh/2-.08;
+  for(const c of[caja,suelo,hojas]){m.add(c);u.capas.push(c)}
+ }catch(e){console.log('maceta',e)}
 }
 function hueco(k,x,z){
  const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({alphaTest:.5,side:2}));
@@ -330,7 +390,7 @@ function vc(k,tex,img){
  const n=k.slice(2);
  if(n==='piso'||n==='muro'||n==='mostrador'){const m=cd[n==='mostrador'?'frente':n];tex.wrapS=tex.wrapT=THREE.RepeatWrapping;m.map=tex;m.color.set(0xffffff);m.needsUpdate=true;return}
  if(n==='tapete'){const m=cd.tapete.material;m.map=tex;m.color.set(0xffffff);m.needsUpdate=true;return}
- (cd[k]||[]).forEach(m=>{pon(m,tex,img.width/img.height,ALTOS[k]);const d=GRUESO[k];if(d){if(k!=='c_pantalla'){m.rotation.x=0;if(m.userData.z0===undefined)m.userData.z0=m.position.z;m.position.z=m.userData.z0-d/2}volumen(m,d)}});
+ (cd[k]||[]).forEach(m=>{pon(m,tex,img.width/img.height,ALTOS[k]);const d=GRUESO[k];if(k==='c_planta')maceta(m);else if(d){if(k!=='c_pantalla'){m.rotation.x=0;if(m.userData.z0===undefined)m.userData.z0=m.position.z;m.position.z=m.userData.z0-d/2}volumen(m,d)}});
 }
 // el nino que camina: posicion y direccion leidas de la memoria
 function paso(t,dt){
@@ -1018,7 +1078,7 @@ setInterval(async()=>{
   box.hidden=false;
   const st=await gm.getState(),r=read(st);
   if(!r)throw new Error('no encuentro la memoria');
-  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v72';window.__ultimo={st,pos:info.textContent};
+  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v73';window.__ultimo={st,pos:info.textContent};
   if(r.map===0)enJuego=false;else if(!enJuego&&!r.text)enJuego=jugadorEnPantalla(st,r.d);
   const espera=esperaMapa(r);
   show=!espera&&enJuego&&(r.map===35||r.map===3||r.map===63||r.map===230||r.map===65||r.map===64||r.map===66||r.map===67)&&!r.battle&&!r.text;
