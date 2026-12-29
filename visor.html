@@ -381,7 +381,7 @@ function leeExtras(st,d){
   const libre=st[d+0x100+16*n]&&!calleG.some(o=>o.n===n&&o.m)&&!(Math.abs(x-26)<2&&Math.abs(y-13)<2)&&x>=0&&y>=0&&x<64&&y<64;
   if(!libre){if(e)e.m.position.y=-9;continue}
   if(!e){const antes=scene;scene=calle;e=extra[n]={m:hueco('z_extra'+n,x,y),tipo:n===15?'pikachu':(x>=19&&x<=23&&y<=7)?'gary':null};scene=antes;if(!e.tipo)pon(e.m,figura(n),128/192,1.2)}
-  if(e.tipo){const k=ranura(e.tipo),a=art[k];if(a&&e.k!==k){e.k=k;pon(e.m,a.tex,a.ratio,e.tipo==='pikachu'?.9:1.26)}}
+  if(e.tipo){const k=ranura(e.tipo),a=art[k];if(a&&e.k!==k){e.k=k;pon(e.m,a.tex,a.ratio,e.tipo==='pikachu'?.78:1.26)}}
   const dx=x-px,dy=y-py,cerca=dx>=-4&&dx<=5&&dy>=-4&&dy<=4;
   if(st[d+0x102+16*n]!==255)e.oculto=false;else if(cerca)e.oculto=true;
   const o=e.m.position;
@@ -393,7 +393,7 @@ function leeExtras(st,d){
 function camina(e,d){
  const o=e.m.position,paso=Math.abs(o.x-(e.ax??o.x))+Math.abs(o.z-(e.az??o.z));
  e.andado=(e.andado||0)+paso;e.ax=o.x;e.az=o.z;if(paso>.02)e.movio=Date.now();
- anima(e.m,'z_'+e.tipo,d,e.andado,Date.now()-(e.movio||0)<200,e.tipo==='objeto'?.6:e.tipo==='pikachu'?.9:1.26);
+ anima(e.m,'z_'+e.tipo,d,e.andado,Date.now()-(e.movio||0)<200,e.tipo==='objeto'?.6:e.tipo==='pikachu'?.78:1.26);
 }
 function leeCalle(st,d){
  for(const c of calleG){
@@ -582,7 +582,7 @@ function leeRuta(st,d){
    e=gente35[n]={m,id,tipo}
   }
   const k=ranura(e.tipo),a=art[k];
-  if(a&&e.k!==k){e.k=k;const h=e.tipo==='objeto'?.6:e.tipo==='pikachu'?.9:1.26;pon(e.m,a.tex,a.ratio,h)}
+  if(a&&e.k!==k){e.k=k;const h=e.tipo==='objeto'?.6:e.tipo==='pikachu'?.78:1.26;pon(e.m,a.tex,a.ratio,h)}
   const cerca=Math.abs(x-px)<=4&&Math.abs(y-py)<=4;
   if(st[d+0x102+16*n]!==255)e.oculto=false;else if(cerca)e.oculto=true;
   const o=e.m.position;
@@ -789,7 +789,7 @@ function place(){
  cv.style.left=g.offsetLeft+(w-W)/2+'px';cv.style.top=g.offsetTop+'px';
  if(cv.width!==Math.floor(W*R.getPixelRatio()))R.setSize(W,h);
 }
-const SLOTS=[['front','Mi personaje: frente'],['back','Mi personaje: espalda'],['side','Mi personaje: perfil (mirando a la izquierda)'],['leader','Líder del gimnasio'],['c_enfermera','Centro Pokémon: enfermera'],['c_ayudante','Centro Pokémon: ayudante'],['z_gary','Gary (rival)'],['z_pikachu','Pikachu que te sigue'],['z_rocket','Puente: recluta Rocket'],['z_entrenador','Puente: entrenadores'],['z_objeto','Objeto del suelo'],['z_jessie','Equipo Rocket: ella (para más adelante)'],['z_james','Equipo Rocket: él (para más adelante)'],['z_criatura','Ciudad Celeste: criatura junto a la chica'],['z_poli1','Ciudad Celeste: policía 1 (izquierda)'],['z_poli2','Ciudad Celeste: policía 2 (derecha)'],['h_criatura1','Casa de las criaturas: junto a la señora'],['h_criatura2','Casa de las criaturas: sobre el banco'],['h_criatura3','Casa de las criaturas: la que camina (una imagen: frente, lateral izquierdo, espalda)']];
+const SLOTS=[['z_yo_ext','Mi personaje en EXTERIOR (hoja de 9 poses, chibi)'],['z_yo_int','Mi personaje en INTERIOR (hoja de 9 poses)'],['front','Mi personaje: frente'],['back','Mi personaje: espalda'],['side','Mi personaje: perfil (mirando a la izquierda)'],['leader','Líder del gimnasio'],['c_enfermera','Centro Pokémon: enfermera'],['c_ayudante','Centro Pokémon: ayudante'],['z_gary','Gary (rival)'],['z_pikachu','Pikachu que te sigue'],['z_rocket','Puente: recluta Rocket'],['z_entrenador','Puente: entrenadores'],['z_objeto','Objeto del suelo'],['z_jessie','Equipo Rocket: ella (para más adelante)'],['z_james','Equipo Rocket: él (para más adelante)'],['z_criatura','Ciudad Celeste: criatura junto a la chica'],['z_poli1','Ciudad Celeste: policía 1 (izquierda)'],['z_poli2','Ciudad Celeste: policía 2 (derecha)'],['h_criatura1','Casa de las criaturas: junto a la señora'],['h_criatura2','Casa de las criaturas: sobre el banco'],['h_criatura3','Casa de las criaturas: la que camina (una imagen: frente, lateral izquierdo, espalda)']];
 function wear(mesh,a,flip){
  const h=mesh===hero?1.28:1.25*a.alto,w=h*a.ratio;mesh.geometry.dispose();mesh.geometry=new THREE.PlaneGeometry(w,h);mesh.geometry.translate(0,h/2,0);
  mesh.scale.x=flip?-1:1;mesh.material.map=mesh.customDepthMaterial.map=a.tex;mesh.material.needsUpdate=mesh.customDepthMaterial.needsUpdate=true;
@@ -809,6 +809,14 @@ function walk(t,dt,pos){
  return used;
 }
 function face(t,walking){
+ const yk='z_yo_'+(curMap===3||curMap===35?'ext':'int'),o=posesDe(yk);
+ if(o||art[yk]){
+  const h=walking?seg:dir,v=h===4?'B':(h===8||h===12)?'S':'F',i=walking&&(walked%1)<.6?Math.floor(walked)%2+1:0;
+  const a=o?(o[v+i]||o[v+0]):art[yk];
+  if(a){const flip=v==='S'&&h===12,id=yk+v+flip;
+   if(id!==cur){cur=id;wear(hero,a,flip)}
+   hero.material.map=hero.customDepthMaterial.map=a.tex;return}
+ }
  const h=walking?seg:dir;let k=h===4?'back':(h===8||h===12)?'side':'front';if(!art[k])k='front';
  const flip=k==='side'&&h===12,a=art[k];if(!a)return;
  const f=walking&&art[k+'1']&&art[k+'2']&&(walked%1)<.6?art[k+(Math.floor(walked)%2+1)]:a,id=k+flip;
@@ -873,7 +881,7 @@ function anima(m,k,d,andado,camina,alto){
  if(m.__alto!==k+alto||!m.visible){m.__alto=k+alto;pon(m,a.tex,a.ratio,alto)}
  m.material.map=a.tex;m.scale.x=d===12?-1:1;return true;
 }
-function clean(img,part=0,parts=1,fija,e_=1){
+function clean(img,part=0,parts=1,fija,e_=1){const an=300;
  const iw=img.width/parts,s=Math.min(1,900/img.height),W=Math.round(iw*s),H=Math.round(img.height*s),c=document.createElement('canvas');c.width=W;c.height=H;
  const x=c.getContext('2d');x.drawImage(img,part*iw,0,iw,img.height,0,0,W,H);const im=x.getImageData(0,0,W,H),p=im.data,seen=new Uint8Array(W*H),q=[];
  const add=i=>{if(seen[i])return;seen[i]=1;const j=i*4;if(p[j+3]<20||(p[j]>236&&p[j+1]>236&&p[j+2]>236)){p[j+3]=0;q.push(i)}};
@@ -881,9 +889,9 @@ function clean(img,part=0,parts=1,fija,e_=1){
  while(q.length){const i=q.pop(),cx=i%W;if(cx)add(i-1);if(cx<W-1)add(i+1);if(i>=W)add(i-W);if(i<W*(H-1))add(i+W)}
  x.putImageData(im,0,0);
  let a=W,b=H,e=0,f=0;for(let v=0;v<H;v++)for(let u=0;u<W;u++)if(p[(v*W+u)*4+3]>20){a=Math.min(a,u);b=Math.min(b,v);e=Math.max(e,u);f=Math.max(f,v)}
- const o=document.createElement('canvas');o.height=300*e_;o.width=200*e_;
- const m=Math.min(300/(f-b+1),200/(e-a+1));if(fija==='medir')return m;const k=fija||m,w=(e-a+1)*k,h=(f-b+1)*k;
- o.getContext('2d').imageSmoothingEnabled=false;o.getContext('2d').drawImage(c,a,b,e-a+1,f-b+1,(200-w)*e_/2,(300-h)*e_,w*e_,h*e_);const og=o.getContext('2d'),id=og.getImageData(0,0,o.width,o.height),q_=id.data;
+ const o=document.createElement('canvas');o.height=300*e_;o.width=an*e_;
+ const m=Math.min(300/(f-b+1),an/(e-a+1));if(fija==='medir')return m;const k=fija||m,w=(e-a+1)*k,h=(f-b+1)*k;
+ o.getContext('2d').imageSmoothingEnabled=false;o.getContext('2d').drawImage(c,a,b,e-a+1,f-b+1,(an-w)*e_/2,(300-h)*e_,w*e_,h*e_);const og=o.getContext('2d'),id=og.getImageData(0,0,o.width,o.height),q_=id.data;
  for(let j=0;j<q_.length;j+=4){if(q_[j+3]<128){q_[j]=q_[j+1]=q_[j+2]=q_[j+3]=0}else{q_[j+3]=255;for(let n=0;n<3;n++)q_[j+n]=Math.min(255,Math.round(q_[j+n]/24)*24)}}
  og.putImageData(id,0,0);return o.toDataURL('image/png');
 }
@@ -899,7 +907,7 @@ function load(k){
 }
 const panel=document.createElement('div');panel.hidden=true;
 panel.style.cssText='position:fixed;inset:60px 12px auto;max-height:70vh;overflow:auto;z-index:100000;background:#181226;color:#fff;font:14px system-ui;padding:14px;border-radius:12px';
-panel.innerHTML='<p style="margin:0 0 12px">Puedes subir una imagen sola o la hoja de 9 poses.</p>'+SLOTS.map(s=>'<label style="display:block;margin-bottom:12px">'+s[1]+'<br><input type="file" accept="image/*" data-s="'+s[0]+'"></label>').join('')+'<button style="padding:8px 16px">Cerrar</button>';
+panel.innerHTML='<p style="margin:0 0 12px">Puedes subir una imagen sola o la hoja de 9 poses.</p>'+SLOTS.filter(s=>!['front','back','side'].includes(s[0])).map(s=>'<label style="display:block;margin-bottom:12px">'+s[1]+'<br><input type="file" accept="image/*" data-s="'+s[0]+'"></label>').join('')+'<button style="padding:8px 16px">Cerrar</button>';
 panel.querySelector('button').onclick=()=>panel.hidden=true;
 panel.onchange=e=>{
  const k=e.target.dataset.s,file=e.target.files[0];if(!file)return;
@@ -1000,7 +1008,7 @@ setInterval(async()=>{
   box.hidden=false;
   const st=await gm.getState(),r=read(st);
   if(!r)throw new Error('no encuentro la memoria');
-  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v67';window.__ultimo={st,pos:info.textContent};
+  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v68';window.__ultimo={st,pos:info.textContent};
   if(r.map===0)enJuego=false;else if(!enJuego&&!r.text)enJuego=jugadorEnPantalla(st,r.d);
   const espera=esperaMapa(r);
   show=!espera&&enJuego&&(r.map===35||r.map===3||r.map===63||r.map===230||r.map===65||r.map===64||r.map===66||r.map===67)&&!r.battle&&!r.text;
