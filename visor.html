@@ -365,7 +365,7 @@ function caminante(st,d){
 }
 // ---------- Calles de Cerulean, zona sur (mapa 3) ----------
 let calle;const cm={},cajas=[];
-const calleG=[{p:'chico',x:[2,16],y:[19,23]},{p:'chica',x:[6,18],y:[24,29]},{p:'senor',x:[30,32],y:[19,21]},{p:'joven',x:[29,29],y:[25,27]},{p:'guardia',x:[4,4],y:[12,12]},{p:'poli1',x:[27,27],y:[12,12]},{p:'poli2',x:[28,28],y:[12,12]}];
+const calleG=[{p:'chico',x:[2,16],y:[20,23]},{p:'chico',x:[13,18],y:[16,19]},{p:'chica',x:[6,18],y:[24,29]},{p:'senor',x:[30,32],y:[19,21]},{p:'joven',x:[29,29],y:[25,27]},{p:'guardia',x:[4,4],y:[12,12]},{p:'poli1',x:[27,27],y:[12,12]},{p:'poli2',x:[28,28],y:[12,12]}];
 let extra={};
 function figura(n){
  const c=document.createElement('canvas');c.width=128;c.height=192;const g=c.getContext('2d');
@@ -743,7 +743,7 @@ function wear(mesh,a,flip){
 const q=[];let hold=0,idle=true,seg=0;
 function walk(t,dt,pos){
  if(!q.length){idle=true;return false}
- if(idle){idle=false;hold=t+220}
+ if(idle){idle=false;hold=t}
  if(t<hold)return false;
  let left=dt*3.73*(q.length>2?1.2:1),used=false;
  while(left>1e-6&&q.length){
@@ -885,15 +885,20 @@ setInterval(async()=>{
   box.hidden=false;
   const st=await gm.getState(),r=read(st);
   if(!r)throw new Error('no encuentro la memoria');
-  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y;window.__ultimo={st,pos:info.textContent};
+  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v65';window.__ultimo={st,pos:info.textContent};
   if(r.map===0)enJuego=false;else if(!enJuego&&!r.text)enJuego=jugadorEnPantalla(st,r.d);
   const espera=esperaMapa(r);
   show=!espera&&enJuego&&(r.map===3||r.map===63||r.map===230||r.map===65||r.map===64||r.map===66||r.map===67)&&!r.battle&&!r.text;
   if(show){const nuevo=r.map!==curMap;curMap=r.map;
   if(nuevo){intentos=0;q.length=0;wq.length=0;wx=null;tx=r.x;ty=r.y;if(hero)hero.position.set(tx,0,ty)}
-  else if(r.x!==tx||r.y!==ty){
-   if(!hero||Math.abs(r.x-tx)+Math.abs(r.y-ty)>2){q.length=0;if(hero)hero.position.set(r.x,0,r.y)}else q.push([r.x,r.y]);
-   tx=r.x;ty=r.y}
+  else{
+   // mientras el juego esta dando el paso, se camina ya hacia la casilla destino
+   let nx=r.x,ny=r.y;const wc=st[r.d+0x0FC4],vy=(st[r.d+0x103]<<24)>>24,vx=(st[r.d+0x105]<<24)>>24,f=r.dir&12;
+   if(wc>0&&wc<=8&&vx===(f===12?1:f===8?-1:0)&&vy===(f===0?1:f===4?-1:0)){nx+=vx;ny+=vy}
+   if(nx!==tx||ny!==ty){
+    if(!hero||Math.abs(nx-tx)+Math.abs(ny-ty)>2){q.length=0;if(hero)hero.position.set(nx,0,ny)}else q.push([nx,ny]);
+    tx=nx;ty=ny}
+  }
   dir=r.dir;place();
   if(hero){mapaScene(curMap).add(hero);if(nuevo)hero.position.set(tx,0,ty)}
   if(curMap===67&&mart)leeClientes(st,r.d);
@@ -902,7 +907,7 @@ setInterval(async()=>{
   if(cv)cv.style.display=show&&on?'block':'none';
  }catch(e){info.textContent='Visor: '+(e&&e.message||e)}
  busy=false;
-},160);
+},90);
 })();
 </script>
 </body></html>
