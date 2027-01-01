@@ -499,7 +499,7 @@ function muevePika(dt){
  const hojaInt=dentro&&posesDe('z_pikachu_int'),k=ranura(mio&&!hojaInt?'pikachu_int':'pikachu'),poses=hojaInt||(mio?null:posesDe('z_pikachu'));
  const dir=PK.quieto<.12&&(dx||dz)?(Math.abs(dx)>Math.abs(dz)?(dx>0?12:8):(dz>0?0:4)):PK.f;
  const paso=PK.prev?Math.hypot(o.x-PK.prev.x,o.z-PK.prev.z):0;PK.prev={x:o.x,z:o.z};if(paso<1)PK.andado+=paso;
- if(!p.y&&[3,16,35,36].includes(curMap))PK.alto=1.12;else if(!p.y)PK.alto=((hero.geometry.parameters||{}).height||1.26)*.5;
+ if(!p.y&&[3,16,35,36].includes(curMap))PK.alto=1.12;else if(!p.y)PK.alto=((hero.geometry.parameters||{}).height||1.26)*.68;
  let cara=art[k],espejo=1;
  if(poses){const v=dir===4?'B':(dir===8||dir===12)?'S':'F',n=PK.quieto<.12&&(PK.andado%1)<.6?Math.floor(PK.andado)%2+1:0,q=poses[v+n]||poses[v+0];if(q){cara=q;espejo=dir===12?-1:1}}
  const brinco=o.h>.02&&posesDe('z_pikachu_salto');
@@ -1444,7 +1444,7 @@ setInterval(async()=>{
   box.hidden=false;
   const st=await gm.getState(),r=read(st);
   if(!r)throw new Error('no encuentro la memoria');
-  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v117';window.__ultimo={st,pos:info.textContent};
+  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v118';window.__ultimo={st,pos:info.textContent};
   if(r.map===0)enJuego=false;else if(!enJuego&&!r.text)enJuego=jugadorEnPantalla(st,r.d);
   const espera=esperaMapa(r);
   show=!espera&&enJuego&&(r.map===16||r.map===36||r.map===35||r.map===3||r.map===62||r.map===63||r.map===88||r.map===230||r.map===72||r.map===65||r.map===64||r.map===66||r.map===67)&&!r.battle&&!r.text;
