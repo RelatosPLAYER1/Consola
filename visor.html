@@ -1310,7 +1310,7 @@ setInterval(async()=>{
   box.hidden=false;
   const st=await gm.getState(),r=read(st);
   if(!r)throw new Error('no encuentro la memoria');
-  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v105';window.__ultimo={st,pos:info.textContent};
+  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v105r';window.__ultimo={st,pos:info.textContent};
   if(r.map===0)enJuego=false;else if(!enJuego&&!r.text)enJuego=jugadorEnPantalla(st,r.d);
   const espera=esperaMapa(r);
   show=!espera&&enJuego&&(r.map===16||r.map===36||r.map===35||r.map===3||r.map===62||r.map===63||r.map===88||r.map===230||r.map===65||r.map===64||r.map===66||r.map===67)&&!r.battle&&!r.text;
@@ -1333,6 +1333,95 @@ setInterval(async()=>{
  }catch(e){info.textContent='Visor: '+(e&&e.message||e)}
  busy=false;
 },90);
+})();
+</script>
+<script>
+/* Respaldo de partida: escribe la partida cada 3 s, guarda copias y permite descargar/restaurar el .sav */
+(()=>{
+window.EJS_fixedSaveInterval=3000;               // el motor la escribia cada 5 minutos
+const abre=(n,s)=>new Promise((ok,no)=>{const r=indexedDB.open(n,1);r.onupgradeneeded=()=>r.result.createObjectStore(s);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const pide=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tienda=async m=>(await abre('respaldos','c')).transaction('c',m).objectStore('c');
+const motor=()=>{const e=window.EJS_emulator;return e&&e.started&&e.gameManager};
+const resumen=d=>{let h=2166136261;for(let i=0;i<d.length;i++)h=Math.imul(h^d[i],16777619);return h>>>0};
+// Pokemon Rojo/Azul/Amarillo: solo cuenta la zona del guardado, si su suma es valida
+function huella(d){
+ if(d.length>=32768){let s=0;for(let i=0x2598;i<0x3523;i++)s=(s+d[i])&255;
+  if((255-s)===d[0x3523])return{h:resumen(d.subarray(0x2598,0x3524)),gen1:true}}
+ return{h:resumen(d),gen1:false};
+}
+const css=document.createElement('style');css.textContent=`
+#rp-b{position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:100000;border:0;border-radius:18px;padding:8px 14px;font:700 14px system-ui;background:#f4f1ea;color:#222;box-shadow:0 2px 8px #0008}
+#rp-b.nuevo{background:#ffe45c}
+#rp-p{position:fixed;inset:0;z-index:100001;background:#000c;display:flex;align-items:center;justify-content:center;font:15px system-ui}
+#rp-p>div{background:#f4f1ea;color:#222;border-radius:14px;padding:16px;width:min(88vw,360px);max-height:80vh;overflow:auto}
+#rp-p button,#rp-p label{display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;border:0;border-radius:10px;background:#2b6cb8;color:#fff;font:700 15px system-ui;text-align:center}
+#rp-p button.sec{background:#d9d5cc;color:#222}
+#rp-p [hidden]{display:none}`;
+document.head.appendChild(css);
+const b=document.createElement('button');b.id='rp-b';b.textContent='💾 Partida';b.hidden=true;document.body.appendChild(b);
+let ultima=null;
+const dos=n=>String(n).padStart(2,'0');
+const nombre=t=>{const f=new Date(t);return (window.EJS_gameName||'partida').replace(/[^\p{L}\p{N} ._-]/gu,'')+' '+f.getFullYear()+'-'+dos(f.getMonth()+1)+'-'+dos(f.getDate())+' '+dos(f.getHours())+dos(f.getMinutes())+'.sav'};
+async function copia(data){
+ try{const o=await tienda('readwrite'),t=Date.now();o.put({juego:window.EJS_gameName,t,data},t);
+  const todas=(await pide((await tienda('readonly')).getAll())).filter(c=>c.juego===window.EJS_gameName);
+  const w=await tienda('readwrite');todas.slice(0,-15).forEach(c=>w.delete(c.t));
+ }catch(e){console.log('respaldo',e)}
+}
+async function revisa(){
+ const gm=motor();if(!gm)return;b.hidden=false;
+ let d;try{d=gm.getSaveFile()}catch(e){return}
+ if(!d||!d.length||d.every(v=>v===d[0]))return;
+ const{h,gen1}=huella(d);
+ if(ultima===null){ultima=h;
+  const ya=await pide((await tienda('readonly')).getAll()).catch(()=>[]);
+  if(!ya.some(c=>c.juego===window.EJS_gameName&&huella(c.data).h===h))await copia(d.slice());
+  return}
+ if(h===ultima)return;ultima=h;
+ try{gm.FS.syncfs(false,()=>{})}catch(e){}
+ if(!gen1)return;                                // otros juegos: la partida cambia sola; no avisar
+ await copia(d.slice());
+ // en el visor, la posicion automatica debe incluir este guardado
+ if(document.getElementById('seguir'))try{const data=await gm.getState();
+  (await abre('visor','rom')).transaction('rom','readwrite').objectStore('rom').put({name:window.EJS_gameName,data},'estado')}catch(e){}
+ b.classList.add('nuevo');b.textContent='💾 Guardaste: respaldar';
+}
+setInterval(revisa,3000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){revisa();const g=motor();if(g)try{g.FS.syncfs(false,()=>{})}catch(e){}}});
+async function entrega(data,t){
+ const f=new File([data],nombre(t),{type:'application/octet-stream'});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();
+}
+async function restaura(data){
+ const gm=motor();if(!gm)return;
+ if(!confirm('Se reemplaza la partida actual por esta copia. ¿Seguro?'))return;
+ const antes=gm.getSaveFile();if(antes&&antes.length)await copia(antes.slice());
+ const ruta=gm.getSaveFilePath();let dir='';
+ for(const p of ruta.split('/').slice(0,-1)){if(!p)continue;dir+='/'+p;if(!gm.FS.analyzePath(dir).exists)gm.FS.mkdir(dir)}
+ if(gm.FS.analyzePath(ruta).exists)gm.FS.unlink(ruta);
+ gm.FS.writeFile(ruta,data);gm.loadSaveFiles();gm.FS.syncfs(false,()=>{});
+ if(document.getElementById('seguir'))try{(await abre('visor','rom')).transaction('rom','readwrite').objectStore('rom').delete('estado')}catch(e){}
+ ultima=huella(data).h;gm.restart();
+ alert('Listo. Elige CONTINUE en el juego.');
+}
+b.onclick=async()=>{
+ const gm=motor();if(!gm)return;
+ let actual=null;try{actual=gm.getSaveFile()}catch(e){}
+ let copias=[];try{copias=(await pide((await tienda('readonly')).getAll())).filter(c=>c.juego===window.EJS_gameName).reverse()}catch(e){}
+ const p=document.createElement('div');p.id='rp-p';const c=document.createElement('div');p.appendChild(c);
+ const boton=(txt,fn,cl)=>{const x=document.createElement('button');x.textContent=txt;x.className=cl||'';x.onclick=fn;c.appendChild(x);return x};
+ const titulo=document.createElement('b');titulo.textContent='Tu partida guardada';c.appendChild(titulo);
+ if(actual&&actual.length)boton('Respaldar en Archivos',()=>{entrega(actual,Date.now());b.classList.remove('nuevo');b.textContent='💾 Partida'});
+ else{const s=document.createElement('p');s.textContent='Aún no hay partida. Guarda desde el menú del juego.';c.appendChild(s)}
+ const l=document.createElement('label');l.textContent='Restaurar desde un archivo .sav';const i=document.createElement('input');i.type='file';i.hidden=true;
+ i.onchange=async()=>{const f=i.files[0];if(!f)return;p.remove();restaura(new Uint8Array(await f.arrayBuffer()))};l.appendChild(i);c.appendChild(l);
+ if(copias.length){const s=document.createElement('p');s.textContent='Copias automáticas (toca para restaurar):';c.appendChild(s);
+  for(const k of copias)boton(new Date(k.t).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'}),()=>{p.remove();restaura(k.data)},'sec')}
+ boton('Cerrar',()=>p.remove(),'sec');
+ document.body.appendChild(p);
+};
 })();
 </script>
 </body></html>
