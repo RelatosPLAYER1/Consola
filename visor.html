@@ -1629,6 +1629,127 @@ function personajeIntro(g,W,H,q,col,filas){
  if(a===false){g.fillStyle='#05070f';g.beginPath();g.arc(cx,pie-alto*.8,alto*.17,0,7);g.fill();g.fillRect(cx-alto*.2,pie-alto*.65,alto*.4,alto*.65);
   g.fillStyle='#fff';g.font='700 '+Math.round(v*.6)+'px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(ROTULO[q],cx,pie-alto*.4);g.textAlign='left'}
 }
+
+
+const ESPECIES=['BULBASAUR', 'IVYSAUR', 'VENUSAUR', 'CHARMANDER', 'CHARMELEON', 'CHARIZARD', 'SQUIRTLE', 'WARTORTLE', 'BLASTOISE', 'CATERPIE', 'METAPOD', 'BUTTERFREE', 'WEEDLE', 'KAKUNA', 'BEEDRILL', 'PIDGEY', 'PIDGEOTTO', 'PIDGEOT', 'RATTATA', 'RATICATE', 'SPEAROW', 'FEAROW', 'EKANS', 'ARBOK', 'PIKACHU', 'RAICHU', 'SANDSHREW', 'SANDSLASH', 'NIDORAN♀', 'NIDORINA', 'NIDOQUEEN', 'NIDORAN♂', 'NIDORINO', 'NIDOKING', 'CLEFAIRY', 'CLEFABLE', 'VULPIX', 'NINETALES', 'JIGGLYPUFF', 'WIGGLYTUFF', 'ZUBAT', 'GOLBAT', 'ODDISH', 'GLOOM', 'VILEPLUME', 'PARAS', 'PARASECT', 'VENONAT', 'VENOMOTH', 'DIGLETT', 'DUGTRIO', 'MEOWTH', 'PERSIAN', 'PSYDUCK', 'GOLDUCK', 'MANKEY', 'PRIMEAPE', 'GROWLITHE', 'ARCANINE', 'POLIWAG', 'POLIWHIRL', 'POLIWRATH', 'ABRA', 'KADABRA', 'ALAKAZAM', 'MACHOP', 'MACHOKE', 'MACHAMP', 'BELLSPROUT', 'WEEPINBELL', 'VICTREEBEL', 'TENTACOOL', 'TENTACRUEL', 'GEODUDE', 'GRAVELER', 'GOLEM', 'PONYTA', 'RAPIDASH', 'SLOWPOKE', 'SLOWBRO', 'MAGNEMITE', 'MAGNETON', "FARFETCH'D", 'DODUO', 'DODRIO', 'SEEL', 'DEWGONG', 'GRIMER', 'MUK', 'SHELLDER', 'CLOYSTER', 'GASTLY', 'HAUNTER', 'GENGAR', 'ONIX', 'DROWZEE', 'HYPNO', 'KRABBY', 'KINGLER', 'VOLTORB', 'ELECTRODE', 'EXEGGCUTE', 'EXEGGUTOR', 'CUBONE', 'MAROWAK', 'HITMONLEE', 'HITMONCHAN', 'LICKITUNG', 'KOFFING', 'WEEZING', 'RHYHORN', 'RHYDON', 'CHANSEY', 'TANGELA', 'KANGASKHAN', 'HORSEA', 'SEADRA', 'GOLDEEN', 'SEAKING', 'STARYU', 'STARMIE', 'MR.MIME', 'SCYTHER', 'JYNX', 'ELECTABUZZ', 'MAGMAR', 'PINSIR', 'TAUROS', 'MAGIKARP', 'GYARADOS', 'LAPRAS', 'DITTO', 'EEVEE', 'VAPOREON', 'JOLTEON', 'FLAREON', 'PORYGON', 'OMANYTE', 'OMASTAR', 'KABUTO', 'KABUTOPS', 'AERODACTYL', 'SNORLAX', 'ARTICUNO', 'ZAPDOS', 'MOLTRES', 'DRATINI', 'DRAGONAIR', 'DRAGONITE', 'MEWTWO', 'MEW'];
+const FOTOS={};
+const almacen=f=>{const q=indexedDB.open('visor_fotos',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>f(q.result)};
+function ponFoto(k,url){const i=new Image();i.onload=()=>FOTOS[k]=i;i.src=url}
+almacen(db=>{db.transaction('f').objectStore('f').openCursor().onsuccess=e=>{const c_=e.target.result;if(c_){ponFoto(c_.key,c_.value);c_.continue()}}});
+// reduce la imagen, quita el fondo claro o magenta que toque la orilla y recorta
+function preparaFoto(img){
+ const k=Math.min(1,480/Math.max(img.width,img.height)),W=Math.max(1,Math.round(img.width*k)),H=Math.max(1,Math.round(img.height*k)),c_=document.createElement('canvas');c_.width=W;c_.height=H;
+ const g=c_.getContext('2d');g.drawImage(img,0,0,W,H);const I=g.getImageData(0,0,W,H),px=I.data,vis=new Uint8Array(W*H),pila=[];
+ const fondo=i=>{const r=px[i*4],v=px[i*4+1],b=px[i*4+2];return px[i*4+3]<20||(r>232&&v>232&&b>232)||(r>190&&b>190&&v<90)};
+ for(let x=0;x<W;x++)pila.push(x,(H-1)*W+x);for(let y=0;y<H;y++)pila.push(y*W,y*W+W-1);
+ while(pila.length){const i=pila.pop();if(vis[i]||!fondo(i))continue;vis[i]=1;px[i*4+3]=0;const x=i%W;if(x)pila.push(i-1);if(x<W-1)pila.push(i+1);if(i>=W)pila.push(i-W);if(i<W*(H-1))pila.push(i+W)}
+ for(let i=0;i<W*H;i++)if(px[i*4]>205&&px[i*4+2]>205&&px[i*4+1]<70)px[i*4+3]=0;
+ // halo morado que deja el fondo magenta en la orilla del contorno
+ {let mag=0;for(const i of[0,W-1,W*(H-1),W*H-1])if(px[i*4]>190&&px[i*4+2]>190&&px[i*4+1]<90)mag++;
+  if(mag>1)for(let paso=0;paso<4;paso++){const quita=[];for(let i=0;i<W*H;i++){if(!px[i*4+3])continue;const r=px[i*4],v=px[i*4+1],b=px[i*4+2];if(r-v>45&&b-v>45&&((i%W&&!px[i*4-1])||(i%W<W-1&&!px[i*4+7])||(i>=W&&!px[(i-W)*4+3])||(i<W*(H-1)&&!px[(i+W)*4+3])))quita.push(i)}for(const i of quita)px[i*4+3]=0}}
+ g.putImageData(I,0,0);let x0=W,y0=H,x1=0,y1=0;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(px[(y*W+x)*4+3]>20){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ if(x1<=x0||y1<=y0)throw new Error('la imagen salio vacia');const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c_,x0,y0,o.width,o.height,0,0,o.width,o.height);return o.toDataURL('image/png');
+}
+function guardaFoto(pares,fin){almacen(db=>{const t=db.transaction('f','readwrite');for(const[k,u]of pares)t.objectStore('f').put(u,k);t.oncomplete=()=>{for(const[k,u]of pares)ponFoto(k,u);alert(fin)};t.onerror=()=>alert('No pude guardarla')})}
+function parteHoja(img,n){
+ const W=img.width/2,H=img.height/2,m=.025;
+ return[['p',0,0],['c',1,0],['f',0,1],['b',1,1]].map(([k,x,y])=>{const c_=document.createElement('canvas');c_.width=Math.round(W*(1-2*m));c_.height=Math.round(H*(1-2*m));c_.getContext('2d').drawImage(img,W*(x+m),H*(y+m),W*(1-2*m),H*(1-2*m),0,0,c_.width,c_.height);return[k+n,preparaFoto(c_)]})
+}
+function cargaFoto(k,file){
+ const img=new Image();img.onload=()=>{try{if(typeof k==='number')guardaFoto(parteHoja(img,k),'Guardadas las 4 imagenes del No. '+k);else guardaFoto([[k,preparaFoto(img)]],'Imagen guardada')}catch(x){alert('No pude guardarla: '+x.message)}URL.revokeObjectURL(img.src)};
+ img.onerror=()=>alert('No pude abrir esa imagen');img.src=URL.createObjectURL(file);
+}
+// ---------- Pantallas con dibujos: equipo, estadisticas, Pokedex, tarjeta ----------
+let DONDE=null;const PICS={};
+function video(st){
+ const busca=n=>{const k=[...n].map(c=>c.charCodeAt(0)).concat(0);for(let i=0;i<st.length-k.length-3;i++){let j=0;while(j<k.length&&st[i+j]===k[j])j++;if(j===k.length){const a=i+j,L=st[a]<<16|st[a+1]<<8|st[a+2];if(L===64||L===0x4000)return{a:a+3,L}}}return null};
+ if(!DONDE||st[DONDE.v-3]!==0||st[DONDE.v-2]!==0x40){const v=busca('vram'),b=busca('bgp'),o=busca('objp');if(!v||!b||!o||v.L!==0x4000)return null;DONDE={v:v.a,b:b.a,o:o.a}}
+ return DONDE;
+}
+function colores(st,base,p){const r=[];for(let i=0;i<4;i++){const v=st[base+p*8+i*2]|st[base+p*8+i*2+1]<<8;r.push([(v&31)*255/31,(v>>5&31)*255/31,(v>>10&31)*255/31])}return r}
+function pintaTile(st,D,px,W,addr,cols,ox,oy,fx,fy,trans){
+ for(let r=0;r<8;r++){const a=st[D.v+addr+r*2],b=st[D.v+addr+r*2+1];for(let k=0;k<8;k++){const v=(a>>(7-k)&1)|((b>>(7-k)&1)<<1);if(trans&&!v)continue;
+   const i=((oy+(fy?7-r:r))*W+ox+(fx?7-k:k))*4,c=cols[v];px[i]=c[0];px[i+1]=c[1];px[i+2]=c[2];px[i+3]=255}}
+}
+// trozo de la pantalla con sus colores; el blanco que toca la orilla queda transparente
+function trozo(st,d,D,mapa,x0,y0,w,h){
+ const W=w*8,H=h*8,cv_=document.createElement('canvas');cv_.width=W;cv_.height=H;const g=cv_.getContext('2d'),I=g.createImageData(W,H),px=I.data;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const t=st[d+0x3A0+(y0+y)*20+x0+x],at=st[D.v+0x2000+mapa+(y0+y)*32+x0+x];
+  pintaTile(st,D,px,W,(at>>3&1)*0x2000+(t<128?0x1000+t*16:t*16),colores(st,D.b,at&7),x*8,y*8,at&32,at&64,false)}
+ const vis=new Uint8Array(W*H),pila=[];const blanco=i=>px[i*4]>235&&px[i*4+1]>235&&px[i*4+2]>235;
+ for(let x=0;x<W;x++)pila.push(x,(H-1)*W+x);for(let y=0;y<H;y++)pila.push(y*W,y*W+W-1);
+ while(pila.length){const i=pila.pop();if(vis[i]||!blanco(i))continue;vis[i]=1;px[i*4+3]=0;const x=i%W;if(x)pila.push(i-1);if(x<W-1)pila.push(i+1);if(i>=W)pila.push(i-W);if(i<W*(H-1))pila.push(i+W)}
+ g.putImageData(I,0,0);return cv_;
+}
+const EXTRA={0x60:"'",0x61:"'",0x6E:'Nv',0x70:'-',0x71:'HP',0x72:'P',0x73:'ID',0x74:'No',0xD6:':',0xE1:'PK'};
+function pantallaRica(st,d){
+ const T=(x,y)=>st[d+0x3A0+y*20+x];
+ const lee=(x0,x1,y)=>{let r='';for(let x=x0;x<=x1;x++){const t=T(x,y);r+=EXTRA[t]||LETRA(t)}return r.replace(/\s+/g,' ').trim()};
+ const cursor=(x,y)=>T(x,y)===0xED?1:T(x,y)===0xEC?2:0;
+ let tipo=null;
+ if(T(4,1)===0x71&&T(5,1)===0x62)tipo='equipo';
+ else if(T(1,7)===0x74&&T(2,7)===0xF2&&T(19,1)===0x78)tipo=lee(9,18,3).startsWith('EXP')?'stats2':'stats1';
+ else if(T(0,0)===0x63&&T(0,9)===0x68)tipo='ficha';
+ else if(T(6,9)===0x76&&T(7,9)===0x81)tipo='tarjeta';
+ else if(lee(1,8,1)==='CONTENTS')tipo='indice';
+ if(!tipo)return null;
+ const D=video(st);if(!D)return null;
+ let mapa=0x1800,mejor=-1;for(const m of[0x1800,0x1C00]){let n=0;for(let y=0;y<18;y++)for(let x=0;x<20;x++)if(st[D.v+m+y*32+x]===T(x,y))n++;if(n>mejor){mejor=n;mapa=m}}
+ const pic=(x,y,w,h)=>trozo(st,d,D,mapa,x,y,w,h);
+ // cuadros que el juego abre encima (STATS / SWITCH, etc.)
+ const C=tipo==='equipo'?cajasDe(T).filter(c=>!(c.x===0&&c.y===12)).map(c=>({...c,txt:textoDe(T,c.x+1,c.y+1,c.x1-1,c.y1-1)})):[];
+ const fondo=(g,W,H)=>{
+  const u=W/20,v=H/18;
+  const red=(x,y,a,b,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+a,y,x+a,y+b,r);g.arcTo(x+a,y+b,x,y+b,r);g.arcTo(x,y+b,x,y,r);g.arcTo(x,y,x+a,y,r);g.closePath()};
+  const panel=(x,y,a,b,c1='#2a3766',c2='#1a2346',borde='#f4f6fa',filete='#d9a93a')=>{x*=u;y*=v;a*=u;b*=v;red(x,y,a,b,u*.5);const f=g.createLinearGradient(0,y,0,y+b);f.addColorStop(0,c1);f.addColorStop(1,c2);g.fillStyle=f;g.fill();g.lineWidth=u*.16;g.strokeStyle=borde;g.stroke();if(filete){red(x+u*.22,y+u*.22,a-u*.44,b-u*.44,u*.32);g.lineWidth=u*.07;g.strokeStyle=filete;g.stroke()}};
+  const tx=(t,x,y,k=1,col='#fff',al=0)=>{if(!t)return;const s_=u*k,p=Math.max(1,Math.floor(s_/6)),an=p,largo=t.length*6*an;letraPixel(g,t,x*u-largo*al,y*v,t.length,s_,col)};
+  const barra=(x,y,a,hp,max)=>{const r=max?Math.max(0,Math.min(1,hp/max)):0;red(x*u,y*v,a*u,v*.36,v*.18);g.fillStyle='#0b1026';g.fill();if(r){red(x*u,y*v,Math.max(v*.36,a*u*r),v*.36,v*.18);g.fillStyle=r>.5?'#47e06a':r>.2?'#ffcc33':'#ff5a4e';g.fill()}g.lineWidth=u*.05;g.strokeStyle='#dfe6ff';red(x*u,y*v,a*u,v*.36,v*.18);g.stroke()};
+  const dibuja=(img,cx,cy,ancho)=>{const a=ancho*u,b=a*img.height/img.width;g.imageSmoothingEnabled=false;g.drawImage(img,cx*u-a/2,cy*v-b/2,a,b)};
+  const foto=(k,cx,cy,an,al)=>{const i=FOTOS[k];if(!i)return false;const e=Math.min(an*u/i.width,al*v/i.height);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(i,cx*u-i.width*e/2,cy*v-i.height*e/2,i.width*e,i.height*e);return true};
+  const escenario=(x,y,a,b)=>panel(x,y,a,b,'#ffffff','#cfe3fb','#f4f6fa','#6ea0d8');
+  const f=g.createLinearGradient(0,0,0,H);f.addColorStop(0,'#141b3a');f.addColorStop(1,'#0b1026');g.fillStyle=f;g.fillRect(0,0,W,H);
+  if(tipo==='equipo'){
+   const spr=[];for(let e=0;e<40;e++){const p=d+0x300+e*4,y=st[p]-16,x=st[p+1]-8;if(st[p]>0&&st[p]<160&&x>=-4&&x<24)spr.push({y,x,t:st[p+2],at:st[p+3]})}
+   for(let i=0;i<6;i++){const nom=lee(3,12,2*i);if(!nom)continue;const y=.35+i*2.05,sel=cursor(0,2*i+1);
+    panel(.3,y,19.4,1.95,sel?'#46589f':'#2a3766',sel?'#33427d':'#1a2346',sel?'#ffd84a':'#8fa3d1',null);
+    const mios=spr.filter(s_=>Math.floor((s_.y+6)/16)===i);
+    const num=ESPECIES.indexOf(nom.replace(/\s/g,''))+1,propia=FOTOS['c'+num];if(propia){g.beginPath();g.arc(2.2*u,(y+.97)*v,v*.88,0,7);g.fillStyle='#e8f1ff';g.fill();foto('c'+num,2.2,y+.97,1.9,1.75)}else if(mios.length){const x0=Math.min(...mios.map(s_=>s_.x)),y0=Math.min(...mios.map(s_=>s_.y)),c_=document.createElement('canvas');c_.width=c_.height=16;const h_=c_.getContext('2d'),I=h_.createImageData(16,16);
+     for(const s_ of mios){const ox=s_.x-x0,oy=s_.y-y0;if(ox<=8&&oy<=8&&ox>=0&&oy>=0)pintaTile(st,D,I.data,16,(s_.at>>3&1)*0x2000+s_.t*16,colores(st,D.o,s_.at&7),ox,oy,s_.at&32,s_.at&64,true)}
+     h_.putImageData(I,0,0);g.beginPath();g.arc(2.2*u,(y+.97)*v,v*.88,0,7);g.fillStyle='#e8f1ff';g.fill();dibuja(c_,2.2,y+.97,1.75)}
+    const nivel=lee(13,16,2*i),estado=lee(17,19,2*i),hp=lee(13,15,2*i+1),max=lee(17,19,2*i+1);
+    tx(nom,3.8,y+.58,.9);tx(nivel.startsWith('Nv')?nivel:'Nv'+nivel,13.2,y+.58,.75,'#ffd84a');tx(estado,19.2,y+.58,.7,'#ff8a80',1);
+    barra(4,y+1.3,8.2,+hp,+max);tx(hp+'/'+max,19.1,y+1.47,.66,'#dfe6ff',1)}
+   panel(.3,12.85,19.4,4.9);const tope=Math.min(19,...C.filter(c_=>c_.y1>=14).map(c_=>c_.x))-1;tx(lee(1,tope,14),1.4,14.3,.95);if(!C.length)tx(lee(1,18,16),1.4,15.9,.95);
+  }else if(tipo==='stats1'||tipo==='stats2'){
+   escenario(.4,.5,7.8,7);if(!foto('p'+ +lee(3,6,7),4.3,4,7.2,6.4))dibuja(pic(1,0,7,7),4.3,3.7,7);tx('No.'+lee(3,6,7),4.3,8.1,.75,'#ffd84a',.5);
+   panel(8.6,.5,11,8);const nom=lee(9,18,1);tx(nom,9.4,1.7,1);
+   if(tipo==='stats1'){const niv=lee(13,17,2),hp=lee(12,14,4),max=lee(16,18,4);
+    tx(niv.startsWith('Nv')?niv:'Nv'+niv,9.4,3.1,.85,'#ffd84a');tx('HP',9.4,4.5,.75,'#8fa3d1');barra(11,4.3,7.6,+hp,+max);tx(hp+'/'+max,18.9,5.4,.85,'#fff',1);tx(lee(9,18,6).replace('/',' '),9.4,7,.8,'#dfe6ff');
+    panel(.4,8.9,9.4,8.8);for(let k=0;k<4;k++){tx(lee(1,8,9+2*k),1.2,9.85+k*1.95,.8,'#8fa3d1');tx(lee(1,8,10+2*k),9,10.6+k*1.95,.85,'#fff',1)}
+    panel(10.2,8.9,9.4,8.8);const L=[[9,10],[11,12],[13,14],[15,16]].map(([a,b])=>[lee(10,18,a),lee(10,18,b)]).filter(x=>x[0]);
+    L.forEach(([a,b],k)=>{tx(a.replace('/','').replace('IDNo','ID No'),11,9.85+k*1.95,.8,'#8fa3d1');tx(b,18.8,10.78+k*1.95,.85,'#fff',1)})}
+   else{tx(lee(9,18,3),9.4,3.1,.75,'#8fa3d1');tx(lee(9,18,4),18.9,4.2,.9,'#fff',1);tx(lee(9,18,5),9.4,5.5,.75,'#8fa3d1');tx(lee(9,18,6).replace('-',' a '),18.9,6.7,.85,'#fff',1);
+    panel(.4,8.9,19.2,8.8);for(let k=0;k<4;k++){const n=lee(2,18,9+2*k),pp=lee(11,18,10+2*k),y=9.95+k*1.95;tx(n,1.4,y,.9);tx(pp.replace('PP','PP '),18.6,y+.8,.8,'#ffd84a',1)}}
+  }else if(tipo==='ficha'){
+   escenario(.4,.5,7.8,7.4);if(!foto('p'+ +lee(4,7,8),4.3,4.2,7.2,6.8))dibuja(pic(1,1,7,7),4.3,3.9,7);tx('No.'+lee(4,7,8),4.3,8.6,.8,'#ffd84a',.5);
+   panel(8.6,.5,11,8.7);tx(lee(9,18,2),9.4,1.9,1);tx(lee(9,18,4),9.4,3.4,.85,'#ffd84a');
+   tx(lee(9,11,6),9.4,5.4,.8,'#8fa3d1');tx(lee(12,18,6),18.9,5.4,.85,'#fff',1);tx(lee(9,11,8),9.4,7.2,.8,'#8fa3d1');tx(lee(12,18,8),18.9,7.2,.85,'#fff',1);
+   panel(.4,9.7,19.2,8);for(let y=11,k=0;y<=15;y+=2,k++)tx(lee(1,18,y),1.4,11.3+k*2,.95);if(T(18,16)===0xEE)tx('...',18.6,16.8,.8,'#ffd84a',1);
+  }else if(tipo==='tarjeta'){
+   panel(.4,.5,19.2,8.2);const dato=(y,yy)=>{const t=lee(2,14,y),i=t.indexOf('/');tx(i>0?t.slice(0,i):t,1.3,yy,.65,'#8fa3d1');tx(i>0?t.slice(i+1).trim():'',1.3,yy+1.1,.95)};
+   dato(2,1.5);dato(4,3.95);dato(6,6.4);escenario(13.4,1,5.6,7.2);if(!foto('entrenador',16.2,4.6,5.2,6.8))dibuja(pic(15,1,4,6),16.2,4.6,4.6);
+   panel(.4,9.2,19.2,8.5);tx(lee(7,13,9),10,10.3,.95,'#ffd84a',.5);
+   for(let n=0;n<8;n++){const cx=3.1+(n%4)*4.6,cy=n<4?12.6:15.6;g.beginPath();g.arc(cx*u,cy*v,v*1.28,0,7);g.fillStyle='#e8f1ff';g.fill();g.lineWidth=u*.1;g.strokeStyle='#d9a93a';g.stroke();
+    dibuja(pic(3+(n%4)*4,n<4?12:15,2,2),cx,cy,2.1);tx(String(n+1),cx-1.7,cy-1.05,.6,'#ffd84a')}
+  }else{
+   panel(.3,.4,14.4,17.3);tx(lee(1,9,1),1.4,1.7,.95,'#ffd84a');
+   for(let k=0;k<7;k++){const y=3+2*k;if(y>16)break;const num=lee(1,3,y-1),nom=lee(4,13,y),sel=cursor(0,y),yy=3.4+k*2.05;if(sel){red(.7*u,(yy-.85)*v,13.6*u,v*1.75,u*.3);g.fillStyle='#46589f';g.fill()}tx(num,1.2,yy,.7,'#8fa3d1');tx(nom,4.3,yy,.9)}
+   panel(15,.4,4.7,7.6);tx(lee(16,19,2),15.6,1.7,.7,'#8fa3d1');tx(lee(16,19,3),19,2.9,.8,'#fff',1);tx(lee(16,19,5),15.6,5,.7,'#8fa3d1');tx(lee(16,19,6),19,6.2,.8,'#fff',1);
+   panel(15,8.4,4.7,9.3);for(let k=0;k<4;k++){const y=10+2*k,sel=cursor(15,y),yy=9.9+k*2;if(sel){red(15.4*u,(yy-.8)*v,3.9*u,v*1.6,u*.3);g.fillStyle='#46589f';g.fill()}tx(lee(16,19,y),15.7,yy,.75)}
+  }
+ };
+ return{C,fondo};
+}
 let ov=null;
 // temas: fondo arriba, fondo abajo, borde, filete, texto, flecha
 const TEMAS={A:['#ffffff','#f4f6fa','#2b3a63','#8fa3d1','#23263a','#c8362f'],B:['#2a3766','#1a2346','#f4f6fa','#d9a93a','#ffffff','#ffd84a'],C:['#eef6ff','#d5e8fb','#25508a','#6ea0d8','#17273f','#c8362f']};
@@ -1830,9 +1951,12 @@ function load(k){
 }
 const panel=document.createElement('div');panel.hidden=true;
 panel.style.cssText='position:fixed;inset:60px 12px auto;max-height:70vh;overflow:auto;z-index:100000;background:#181226;color:#fff;font:14px system-ui;padding:14px;border-radius:12px';
-panel.innerHTML='<p style="margin:0 0 12px">Puedes subir una imagen sola o la hoja de 9 poses.</p>'+SLOTS.filter(s=>!['front','back','side'].includes(s[0])).map(s=>'<label style="display:block;margin-bottom:12px">'+s[1]+'<br><input type="file" accept="image/*" data-s="'+s[0]+'"></label>').join('')+'<button style="padding:8px 16px">Cerrar</button>';
+panel.innerHTML='<div style="border:1px solid #d9a93a;border-radius:10px;padding:10px;margin-bottom:14px"><b>Fotos para los menús</b><label style="display:block;margin:10px 0">Foto de mi entrenador (tarjeta)<br><input type="file" accept="image/*" data-foto="entrenador"></label><label style="display:block;margin-bottom:8px">Hoja de un Pokémon (4 imágenes). Número <input type="number" min="1" max="151" inputmode="numeric" placeholder="25" style="width:70px;font-size:16px" data-num></label><input type="file" accept="image/*" data-foto="poke"></div><p style="margin:0 0 12px">Puedes subir una imagen sola o la hoja de 9 poses.</p>'+SLOTS.filter(s=>!['front','back','side'].includes(s[0])).map(s=>'<label style="display:block;margin-bottom:12px">'+s[1]+'<br><input type="file" accept="image/*" data-s="'+s[0]+'"></label>').join('')+'<button style="padding:8px 16px">Cerrar</button>';
 panel.querySelector('button').onclick=()=>panel.hidden=true;
 panel.onchange=e=>{
+ if(!e.target.files)return;
+ const tipo=e.target.dataset.foto;
+ if(tipo){const file=e.target.files[0];if(!file)return;let k='entrenador';if(tipo==='poke'){const n=+panel.querySelector('[data-num]').value;if(!(n>=1&&n<=151&&n===Math.floor(n))){alert('Primero escribe el número del Pokémon (1 a 151)');e.target.value='';return}k=n}cargaFoto(k,file);e.target.value='';return}
  const k=e.target.dataset.s,file=e.target.files[0];if(!file)return;
  const img=new Image();
  img.onload=()=>{try{
@@ -1933,10 +2057,11 @@ setInterval(async()=>{
   box.hidden=false;
   const st=await gm.getState(),r=read(st);
   if(!r)throw new Error('no encuentro la memoria');
-  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v137';window.__ultimo={st,pos:info.textContent};
+  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v139';window.__ultimo={st,pos:info.textContent};
   if(r.map===0){if(!r.text)enJuego=jugadorEnPantalla(st,r.d)}else if(!enJuego&&!r.text)enJuego=jugadorEnPantalla(st,r.d);
   const espera=esperaMapa(r);let cajasUI=null;
   show=!espera&&enJuego&&((r.map<37&&![3,16,35,36].includes(r.map)&&enJuego&&leeGen(st,r.d,r.map))||r.map===16||r.map===36||r.map===35||r.map===3||r.map===62||r.map===63||r.map===88||r.map===230||r.map===72||r.map===40||(r.map>=37&&r.map<=39)||r.map===65||r.map===64||r.map===66||r.map===67)&&!r.battle&&(!r.text||!!(cajasUI=leeCajas(st,r.d)));
+  const RICA=on?pantallaRica(st,r.d):null;if(RICA)show=false;
   if(show){const nuevo=r.map!==curMap,_c=nuevo&&(window.__cambio=performance.now()),sig=hero&&curMap===3&&r.map===35?[-10,36]:hero&&curMap===35&&r.map===3?[10,-36]:hero&&curMap===35&&r.map===36?[-20,0]:hero&&curMap===36&&r.map===35?[20,0]:hero&&curMap===3&&r.map===16?[-10,-36]:hero&&curMap===16&&r.map===3?[10,36]:null;curMap=r.map;const sigue=nuevo&&sig&&Math.abs(hero.position.x+sig[0]-r.x)+Math.abs(hero.position.z+sig[1]-r.y)<=3;if(sigue){hero.position.x+=sig[0];hero.position.z+=sig[1];for(const e of PK.rastro){e.x+=sig[0];e.z+=sig[1]}PK.map=r.map;PK.prev=null}
   if(nuevo){intentos=0;q.length=0;wq.length=0;wx=null;tx=r.x;ty=r.y;if(hero){if(sigue)q.push([tx,ty]);else hero.position.set(tx,0,ty)}}
   else{
@@ -1953,7 +2078,7 @@ setInterval(async()=>{
   if(curMap===66&&bici)leeGente(st,r.d);if(curMap===3&&calle){leeCalle(st,r.d);for(const c of calleG)if(c.m&&c.n!==undefined&&escondido(st,r.d,c.n))c.m.position.y=-9}if(curMap===16&&r5){if(nuevo){for(const n in gente5)r5.remove(gente5[n].m);gente5={}}leeRuta5(st,r.d)}if(curMap===36&&r25){if(nuevo){for(const n in gente36)r25.remove(gente36[n].m);gente36={}}leeRuta25(st,r.d)}if(curMap===35&&ruta){if(nuevo){for(const n in gente35)ruta.remove(gente35[n].m);gente35={}}leeRuta(st,r.d)}
   pikaCasa(st,r.d);if(curMap===64&&cen){caminante(st,r.d);}if(curMap===62){const x=st[r.d+0x205+32]-4,z=st[r.d+0x204+32]-4;if(x>=0&&x<8&&z>=0&&z<8){if(nuevo||!vec.q)vec.m&&vec.m.position.set(x,0,z);vec.q=[x,z]}}if(curMap===88)leeBill(st,r.d,nuevo);if(curMap===40)leeLab(st,r.d);if(curMap>=37&&curMap<=39)leePueblo(st,r.d,curMap);if(curMap===72&&gdAmo){const x=st[r.d+0x205+16]-4,z=st[r.d+0x204+16]-4;if(x>=0&&x<8&&z>=0&&z<8)gdAmo.position.set(x,0,z+.34)}if(curMap===63||curMap===230){if(nuevo){odd.n=odd.cx=undefined;odd.q=[]}if(curMap===63)leeCasa(st,r.d)}}
   if(cv)cv.style.display=show&&on?'block':'none';
-  if(show)introQuien=null;const P=!show&&on&&!r.battle?pantallaUI(st,r.d):null;
+  if(show)introQuien=null;const P=RICA||(!show&&on&&!r.battle?pantallaUI(st,r.d):null);
   ANCLA=P?document.querySelector('#game canvas.ejs_canvas')||document.querySelector('#game canvas:not([style*="absolute"])'):null;FONDO=P?P.fondo:null;
   pintaCajas(P?P.C:show&&on&&r.text?cajasUI:null);
  }catch(e){info.textContent='Visor: '+(e&&e.message||e)}
