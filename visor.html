@@ -1611,8 +1611,8 @@ setInterval(async()=>{
   box.hidden=false;
   const st=await gm.getState(),r=read(st);
   if(!r)throw new Error('no encuentro la memoria');
-  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v126';window.__ultimo={st,pos:info.textContent};
-  if(r.map===0)enJuego=false;else if(!enJuego&&!r.text)enJuego=jugadorEnPantalla(st,r.d);
+  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v127';window.__ultimo={st,pos:info.textContent};
+  if(r.map===0){if(!r.text)enJuego=jugadorEnPantalla(st,r.d)}else if(!enJuego&&!r.text)enJuego=jugadorEnPantalla(st,r.d);
   const espera=esperaMapa(r);let cajasUI=null;
   show=!espera&&enJuego&&((r.map<37&&![3,16,35,36].includes(r.map)&&enJuego&&leeGen(st,r.d,r.map))||r.map===16||r.map===36||r.map===35||r.map===3||r.map===62||r.map===63||r.map===88||r.map===230||r.map===72||r.map===65||r.map===64||r.map===66||r.map===67)&&!r.battle&&(!r.text||!!(cajasUI=leeCajas(st,r.d)));
   if(show){const nuevo=r.map!==curMap,_c=nuevo&&(window.__cambio=performance.now()),sig=hero&&curMap===3&&r.map===35?[-10,36]:hero&&curMap===35&&r.map===3?[10,-36]:hero&&curMap===35&&r.map===36?[-20,0]:hero&&curMap===36&&r.map===35?[20,0]:hero&&curMap===3&&r.map===16?[-10,-36]:hero&&curMap===16&&r.map===3?[10,36]:null;curMap=r.map;const sigue=nuevo&&sig&&Math.abs(hero.position.x+sig[0]-r.x)+Math.abs(hero.position.z+sig[1]-r.y)<=3;if(sigue){hero.position.x+=sig[0];hero.position.z+=sig[1];for(const e of PK.rastro){e.x+=sig[0];e.z+=sig[1]}PK.map=r.map;PK.prev=null}
