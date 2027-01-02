@@ -1951,7 +1951,7 @@ function load(k){
 }
 const panel=document.createElement('div');panel.hidden=true;
 panel.style.cssText='position:fixed;inset:60px 12px auto;max-height:70vh;overflow:auto;z-index:100000;background:#181226;color:#fff;font:14px system-ui;padding:14px;border-radius:12px';
-panel.innerHTML='<div style="border:1px solid #d9a93a;border-radius:10px;padding:10px;margin-bottom:14px"><b>Fotos para los menús</b><label style="display:block;margin:10px 0">Foto de mi entrenador (tarjeta)<br><input type="file" accept="image/*" data-foto="entrenador"></label><label style="display:block;margin-bottom:8px">Hoja de un Pokémon (4 imágenes). Número <input type="number" min="1" max="151" inputmode="numeric" placeholder="25" style="width:70px;font-size:16px" data-num></label><input type="file" accept="image/*" data-foto="poke"></div><p style="margin:0 0 12px">Puedes subir una imagen sola o la hoja de 9 poses.</p>'+SLOTS.filter(s=>!['front','back','side'].includes(s[0])).map(s=>'<label style="display:block;margin-bottom:12px">'+s[1]+'<br><input type="file" accept="image/*" data-s="'+s[0]+'"></label>').join('')+'<button style="padding:8px 16px">Cerrar</button>';
+panel.innerHTML='<div style="border:1px solid #d9a93a;border-radius:10px;padding:10px;margin-bottom:14px"><b>Fotos para los menús</b><label style="display:block;margin:10px 0">Foto de mi entrenador (tarjeta)<br><input type="file" accept="image/*" data-foto="entrenador"></label><div style="margin-bottom:10px">1. Número del Pokémon <input type="number" min="1" max="151" inputmode="numeric" placeholder="25" style="width:80px;font-size:16px;padding:6px" data-num></div><label style="display:block">2. Toca aquí para elegir su hoja<input type="file" accept="image/*" data-foto="poke"></label></div><p style="margin:0 0 12px">Puedes subir una imagen sola o la hoja de 9 poses.</p>'+SLOTS.filter(s=>!['front','back','side'].includes(s[0])).map(s=>'<label style="display:block;margin-bottom:12px">'+s[1]+'<br><input type="file" accept="image/*" data-s="'+s[0]+'"></label>').join('')+'<button style="padding:8px 16px">Cerrar</button>';
 panel.querySelector('button').onclick=()=>panel.hidden=true;
 panel.onchange=e=>{
  if(!e.target.files)return;
@@ -2057,7 +2057,7 @@ setInterval(async()=>{
   box.hidden=false;
   const st=await gm.getState(),r=read(st);
   if(!r)throw new Error('no encuentro la memoria');
-  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v139';window.__ultimo={st,pos:info.textContent};
+  info.textContent='M'+r.map+' X'+r.x+' Y'+r.y+' v140';window.__ultimo={st,pos:info.textContent};
   if(r.map===0){if(!r.text)enJuego=jugadorEnPantalla(st,r.d)}else if(!enJuego&&!r.text)enJuego=jugadorEnPantalla(st,r.d);
   const espera=esperaMapa(r);let cajasUI=null;
   show=!espera&&enJuego&&((r.map<37&&![3,16,35,36].includes(r.map)&&enJuego&&leeGen(st,r.d,r.map))||r.map===16||r.map===36||r.map===35||r.map===3||r.map===62||r.map===63||r.map===88||r.map===230||r.map===72||r.map===40||(r.map>=37&&r.map<=39)||r.map===65||r.map===64||r.map===66||r.map===67)&&!r.battle&&(!r.text||!!(cajasUI=leeCajas(st,r.d)));
